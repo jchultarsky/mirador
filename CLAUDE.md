@@ -2419,6 +2419,30 @@ and had to be added back was the one that did not.
   `q` quit. The disk and temperature panels, which the default layout
   does not place, were driven the same way on the port commit.
 
+  **The tag was cut twice, and the first cut hosted nothing.** Cut release
+  tagged `67d2eb5` at 05:06 UTC and `release.yml` lost its Apple silicon
+  job in one second, on the run and on a re-run, to "The configuration
+  'macos-14-arm64-us-default' is not supported": GitHub had retired the
+  `macos-14` image dist 0.32 assigns to `aarch64-apple-darwin`. The job
+  reads as *cancelled*, not failed, and the reason is only in the check
+  run's annotations. #329 names `macos-15` through
+  `[workspace.metadata.dist.github-custom-runners]` — `Cargo.toml` alone,
+  since `release.yml` computes its matrix at run time — and the PR's
+  `plan` job log is where the new assignment can be read before any tag
+  exists. Because the workflow reads its config from the tagged commit
+  and Cut release refuses an existing tag, the owner chose to delete
+  `v1.22.3` and cut it again on `703f314` rather than skip to 1.22.4:
+  nothing had been hosted or published under it. That is not the 0.8.0
+  case, where moving a tag would have re-run a release that existed. The
+  second run built all five targets and 21 assets, the attestations on an
+  archive and a Windows `-update` binary both trace to
+  `release.yml@refs/tags/v1.22.3` at `703f314` (the wrong-repository
+  control returned 404 for both), and it was live on crates.io at 17:14
+  UTC, eight minutes after the second dispatch at 17:06. **A runner image
+  can retire between two releases with nothing in this repository
+  changing**; the next one to watch is whatever dist assigns after an
+  upgrade, and `ubuntu-22.04` and `windows-2022`, which it still uses.
+
 - **`1.22.2`** was a patch release cut on 2026-10-22
   for a security advisory reported by @0323pin (#313): RUSTSEC-2026-0381,
   `webpki-roots` 1.0.9 still trusting an emSign root whose distrusted
