@@ -2080,19 +2080,40 @@ survive it.** Re-measure rather than implementing what the issue says.
 
 ## Open work
 
-**Two issues are open.** [#284](https://github.com/jchultarsky/mirador/issues/284)
-— configurable keys — is built and shipped in full (1.17.0 for the shell's
-keys, 1.18.0 for every panel's) and stays open only until its reporter
-confirms it solves the Mac resize clash. The other is waiting on upstream:
+**Nothing is open: no issues and no pull requests, as of 2026-11-28.** Check
+`gh issue list` and `gh pr list` before believing that; the rest of this
+section is history, kept for its reasoning, and it describes #255 and
+rust-battery#168 in the tense of the days it was written.
+
+[#284](https://github.com/jchultarsky/mirador/issues/284) — configurable
+keys — shipped in full across 1.17.0, 1.18.0 and 1.19.0 and was closed by the
+owner on 2026-09-27 as done, without waiting further for its reporter to
+confirm the Mac resize clash was solved.
 [#255](https://github.com/jchultarsky/mirador/issues/255) — NetBSD's battery
-panel failing — is a trailing-NUL bug in `starship-battery`'s NetBSD backend,
-fixed by [starship/rust-battery#168](https://github.com/starship/rust-battery/pull/168)
-and confirmed on real hardware by the reporter on 2026-09-14. It closes when a
-`starship-battery` release carries the fix and mirador bumps to it. Three
-releases have now gone out without it — 1.12.1 on 2026-09-14 for a `rustls`
-advisory that could not wait, then 1.13.0 and 1.13.1 on 2026-09-15 — because
-the wait is on someone else's release and finished work is not held for it.
-It belongs to whichever mirador release follows the bump.
+panel failing — was a trailing-NUL bug in `starship-battery`'s NetBSD
+backend, fixed by
+[starship/rust-battery#168](https://github.com/starship/rust-battery/pull/168).
+It shipped in 1.19.1 on 2026-09-27 with `starship-battery` 0.12.0 and was
+closed the next day, when the reporter also brought the pkgsrc package up to
+date.
+Nine releases, 1.12.1 through 1.19.0, went out without it, because the wait
+was on someone else's release and finished work is not held for it.
+
+**What is deferred rather than open**, each with its reason:
+
+- **`unicode-width` 0.2.3 is held off in `.github/dependabot.yml`** (#321).
+  It counts the halfwidth sound marks as one cell, `ratatui-core` 0.1.2
+  already adds a cell for them, and the two together count the mark twice
+  (#320). The fix, ratatui/ratatui#2887, merged on 2026-11-02 and was still
+  unreleased on 2026-11-28. Drop the hold when a `ratatui-core` release
+  carries it, and take both together.
+- **The Apple silicon release build names its runner by hand**, `macos-15`,
+  because dist 0.32 still assigns the retired `macos-14` (#329). Upgrading
+  dist is the lasting fix, and belongs before a release rather than during
+  one — 1.22.3 found the retirement by being half-cut.
+- **Clippy on Rust 1.100 flags a loop in `src/textarea.rs`** that the pinned
+  1.99.0 does not. It is the mechanical round every pin move brings, and
+  costs nothing until then.
 
 **The reporter is also the pkgsrc packager, and his cadence is worth knowing
 rather than guessing at.** This file used to imply pkgsrc tracks each release
@@ -2193,7 +2214,10 @@ holds and is now part of the plugin contract rather than a one-off refusal: no
 PTY, in-tree or out. See "Contributions from outside" for what was committed to
 and why.
 
-This heading has now gone stale **six** times — #132, then #153, #153 again
+This heading has now gone stale **seven** times — the seventh being "Two
+issues are open" standing for two months after both closed, found on
+2026-11-28 the usual way, by the owner asking what was left — and before
+that #132, then #153, #153 again
 after #178 closed, then #178 for a day after #205 closed alongside a #191
 status that had been settled and shipped for a day, then ureq#1195 called
 "still in flight" on the day it merged, and then "unreleased upstream" a day
@@ -2442,6 +2466,9 @@ and had to be added back was the one that did not.
   can retire between two releases with nothing in this repository
   changing**; the next one to watch is whatever dist assigns after an
   upgrade, and `ubuntu-22.04` and `windows-2022`, which it still uses.
+  The owner ran the released build on macOS the same day and it works,
+  which is the first execution of an Apple silicon binary from the
+  `macos-15` image.
 
 - **`1.22.2`** was a patch release cut on 2026-10-22
   for a security advisory reported by @0323pin (#313): RUSTSEC-2026-0381,
