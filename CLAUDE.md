@@ -2107,9 +2107,6 @@ was on someone else's release and finished work is not held for it.
   (#320). The fix, ratatui/ratatui#2887, merged on 2026-11-02 and was still
   unreleased on 2026-11-28. Drop the hold when a `ratatui-core` release
   carries it, and take both together.
-- **Clippy on Rust 1.100 flags a loop in `src/textarea.rs`** that the pinned
-  1.99.0 does not. It is the mechanical round every pin move brings, and
-  costs nothing until then.
 
 **The reporter is also the pkgsrc packager, and his cadence is worth knowing
 rather than guessing at.** This file used to imply pkgsrc tracks each release

@@ -122,8 +122,8 @@ impl TextArea {
         let first = &self.lines[start_row];
         selected.push_str(&first[byte_at(first, start_col)..]);
         selected.push('\n');
-        for row in start_row + 1..end_row {
-            selected.push_str(&self.lines[row]);
+        for line in &self.lines[start_row + 1..end_row] {
+            selected.push_str(line);
             selected.push('\n');
         }
         let last = &self.lines[end_row];
@@ -854,6 +854,17 @@ mod tests {
             assert_eq!(a.value(), field.value(), "Ctrl+{c}");
             assert_eq!(a.cursor(), (0, field.cursor()), "Ctrl+{c}");
         }
+    }
+
+    #[test]
+    fn a_selection_over_several_lines_keeps_the_lines_between_its_ends() {
+        let mut a = area("one\ntwo\nthree\nfour");
+        a.select_all();
+        assert_eq!(
+            a.selected_text().as_deref(),
+            Some("one\ntwo\nthree\nfour"),
+            "the rows between the first and the last are copied whole"
+        );
     }
 
     #[test]
