@@ -2107,10 +2107,6 @@ was on someone else's release and finished work is not held for it.
   (#320). The fix, ratatui/ratatui#2887, merged on 2026-11-02 and was still
   unreleased on 2026-11-28. Drop the hold when a `ratatui-core` release
   carries it, and take both together.
-- **The Apple silicon release build names its runner by hand**, `macos-15`,
-  because dist 0.32 still assigns the retired `macos-14` (#329). Upgrading
-  dist is the lasting fix, and belongs before a release rather than during
-  one — 1.22.3 found the retirement by being half-cut.
 - **Clippy on Rust 1.100 flags a loop in `src/textarea.rs`** that the pinned
   1.99.0 does not. It is the mechanical round every pin move brings, and
   costs nothing until then.
@@ -2469,6 +2465,18 @@ and had to be added back was the one that did not.
   The owner ran the released build on macOS the same day and it works,
   which is the first execution of an Apple silicon binary from the
   `macos-15` image.
+
+  **dist was upgraded to 0.34.0 the same day and the override is gone.**
+  0.34 assigns `macos-15` to Apple silicon itself, so the plan is the one
+  1.22.3 was built with: `macos-15`, `macos-15-intel`, `ubuntu-22.04`,
+  `ubuntu-22.04-arm` and `windows-2022`. The installers were generated
+  locally with `dist build --artifacts=global --tag=v1.22.3` and diffed
+  against the released ones. PowerShell differs only in its receipt line;
+  the shell installer gains 0.33's migration of the `env` script for
+  *flat* installs, which mirador's `CARGO_HOME` layout does not take. A
+  local build has no archives, so its installer carries no checksums and
+  a different glibc floor; neither is a change. **No release has been cut
+  on 0.34 yet**, so the first one is the test of it.
 
 - **`1.22.2`** was a patch release cut on 2026-10-22
   for a security advisory reported by @0323pin (#313): RUSTSEC-2026-0381,
