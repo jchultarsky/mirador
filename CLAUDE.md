@@ -2433,7 +2433,9 @@ and had to be added back was the one that did not.
   control returned 404 for both), the shell installer still carries a
   checksum for each archive and a glibc floor of 2.35, and it was live
   on crates.io at 03:56 UTC on the 29th, nine minutes after Cut release
-  was dispatched at 03:47.
+  was dispatched at 03:47. The owner ran the released build on macOS
+  the same day and it works, which is the first execution of a binary
+  built by dist 0.34.
 
   **Do the rename with `perl -pi`, not `sed -E`**: BSD sed has no `\b`,
   so the first pass matched nothing and said nothing. And **do not undo
