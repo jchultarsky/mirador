@@ -25,7 +25,7 @@
 //! the hundred and twenty-three already here.
 
 use anyhow::{Context, Result};
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use quick_xml::events::Event as XmlEvent;
 
 /// One headline.
@@ -47,7 +47,7 @@ pub struct Story {
     /// `None` therefore means a missing or genuinely malformed date. The story
     /// still shows, without an age — the same choice the watchlist makes for a
     /// missing price. Dropping it would hide news over a formatting slip.
-    pub published: Option<Zoned>,
+    pub published: Option<ZonedDateTime>,
 }
 
 /// What one feed yielded.
@@ -293,7 +293,7 @@ fn resolve_entity(reference: &quick_xml::events::BytesRef<'_>) -> String {
 }
 
 /// An RFC 2822 date, or `None` if the feed wrote one this cannot read.
-fn parse_date(raw: &str) -> Option<Zoned> {
+fn parse_date(raw: &str) -> Option<ZonedDateTime> {
     if raw.is_empty() {
         return None;
     }

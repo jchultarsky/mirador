@@ -41,7 +41,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
@@ -934,7 +934,7 @@ fn masthead(story: &Story, theme: &crate::theme::Theme) -> Vec<Span<'static>> {
             .add_modifier(Modifier::BOLD),
     )];
     if let Some(at) = &story.published {
-        let age = Zoned::now().duration_since(at);
+        let age = ZonedDateTime::now().duration_since(at);
         if let Ok(age) = std::time::Duration::try_from(age) {
             spans.push(Span::styled(
                 format!(" · {}", describe_age(age)),
@@ -1224,7 +1224,9 @@ mod tests {
             source: "Ars Technica".into(),
             title: "Mythos attack on 3rd-round PQC algorithm".into(),
             link: link.into(),
-            published: Zoned::now().checked_sub(jiff::Span::new().minutes(30)).ok(),
+            published: ZonedDateTime::now()
+                .checked_sub(jiff::Span::new().minutes(30))
+                .ok(),
         }];
         panel.selected.select(Some(0));
         panel.handle_key(KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE));
@@ -1272,7 +1274,7 @@ mod tests {
             source: source.into(),
             title: title.into(),
             link: String::new(),
-            published: Zoned::now()
+            published: ZonedDateTime::now()
                 .checked_sub(jiff::Span::new().minutes(minutes_ago))
                 .ok(),
         }

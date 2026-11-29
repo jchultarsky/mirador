@@ -22,7 +22,7 @@ use std::time::{Duration, Instant};
 
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
-use jiff::{Span, Zoned};
+use jiff::{Span, ZonedDateTime};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
@@ -289,7 +289,7 @@ pub struct AgendaPanel {
     /// the list is far longer than the file suggests.
     shown: State,
     /// The clock at the last tick, so the next can tell what it has passed.
-    checked: Option<Zoned>,
+    checked: Option<ZonedDateTime>,
 }
 
 impl Drop for AgendaPanel {
@@ -484,7 +484,7 @@ impl AgendaPanel {
     /// screen only, so a frame costs what fits in the panel rather than what is
     /// in the calendar — it used to clone and format every event in the window,
     /// once a second.
-    fn rows<'a>(state: &'a State, now: &'a Zoned) -> impl Iterator<Item = Row<'a>> + 'a {
+    fn rows<'a>(state: &'a State, now: &'a ZonedDateTime) -> impl Iterator<Item = Row<'a>> + 'a {
         let mut current: Option<Date> = None;
         state.events.iter().flat_map(move |event| {
             let day = event.start.date();
@@ -518,7 +518,7 @@ impl AgendaPanel {
     /// going by. The second used to go unreported, so on a dashboard with
     /// nothing else redrawing a meeting started unmarked until the next read
     /// (invariant 13).
-    fn tick_at(&mut self, clock: &Zoned) -> bool {
+    fn tick_at(&mut self, clock: &ZonedDateTime) -> bool {
         // Every shown event is weighed at the last tick and at this one, so
         // nothing between the two can be missed however far apart they fall.
         // A walk over the cached copy with nothing allocated, every twenty
@@ -568,7 +568,7 @@ impl AgendaPanel {
 ///
 /// The one place the alert's window is decided, so `alert` and `tick` cannot
 /// disagree about when it opens.
-fn countdown(event: &ical::Event, now: &Zoned) -> Option<std::time::Duration> {
+fn countdown(event: &ical::Event, now: &ZonedDateTime) -> Option<std::time::Duration> {
     if event.all_day {
         return None;
     }
@@ -583,7 +583,7 @@ fn countdown(event: &ical::Event, now: &Zoned) -> Option<std::time::Duration> {
 /// Two instants with the same standing draw the event the same way, so a
 /// tick need only redraw when some event's standing has changed since the
 /// last one.
-fn standing(event: &ical::Event, now: &Zoned) -> (bool, Option<u64>) {
+fn standing(event: &ical::Event, now: &ZonedDateTime) -> (bool, Option<u64>) {
     (
         event.contains(now),
         countdown(event, now).map(|until| until.as_secs() / 60),
@@ -857,11 +857,11 @@ impl Panel for AgendaPanel {
     }
 
     fn tick(&mut self) -> bool {
-        self.tick_at(&Zoned::now())
+        self.tick_at(&ZonedDateTime::now())
     }
 
     fn alert(&self) -> Option<crate::panel::Alert> {
-        let now = Zoned::now();
+        let now = ZonedDateTime::now();
 
         // Reads the events where they lie rather than through `snapshot`,
         // which clones the whole list — and this runs on every draw, measured
@@ -966,7 +966,7 @@ impl Panel for AgendaPanel {
         }
 
         let state = &self.shown;
-        let now = Zoned::now();
+        let now = ZonedDateTime::now();
 
         // Notices take rows from the bottom, and the list is given what is
         // left. Drawing the list across the whole panel and painting over it
@@ -1055,7 +1055,7 @@ impl AgendaPanel {
         frame: &mut Frame,
         area: Rect,
         state: &State,
-        now: &Zoned,
+        now: &ZonedDateTime,
         theme: &crate::theme::Theme,
     ) {
         if let Some(trouble) = &state.error {
@@ -1160,7 +1160,7 @@ impl AgendaPanel {
         frame: &mut Frame,
         area: Rect,
         state: &State,
-        now: &Zoned,
+        now: &ZonedDateTime,
         theme: &crate::theme::Theme,
     ) {
         let today = state.built_for.unwrap_or_else(|| now.date());
@@ -1390,7 +1390,7 @@ mod tests {
     fn scrolling_moves_what_is_on_screen_and_stops_at_both_ends() {
         let mut panel =
             AgendaPanel::new(&AgendaConfig::default(), PathBuf::from("/nonexistent.ics"));
-        let today = Zoned::now().date();
+        let today = ZonedDateTime::now().date();
         let tomorrow = today.tomorrow().expect("a tomorrow");
         // Two headings and twelve events: fourteen rows in a panel of six.
         panel.shown.events = (0..12)
@@ -1491,7 +1491,7 @@ mod tests {
     fn a_heading_never_stands_over_nothing_while_scrolling() {
         let mut panel =
             AgendaPanel::new(&AgendaConfig::default(), PathBuf::from("/nonexistent.ics"));
-        let today = Zoned::now().date();
+        let today = ZonedDateTime::now().date();
         let tomorrow = today.tomorrow().expect("a tomorrow");
         panel.shown.events = (0..8)
             .map(|i: i8| {
@@ -1524,7 +1524,7 @@ mod tests {
     fn a_taller_panel_or_a_shorter_calendar_pulls_the_scroll_back() {
         let mut panel =
             AgendaPanel::new(&AgendaConfig::default(), PathBuf::from("/nonexistent.ics"));
-        let today = Zoned::now().date();
+        let today = ZonedDateTime::now().date();
         panel.shown.events = (0..12)
             .map(|i: i8| event(today, 8 + i, &format!("event {i:02}"), false))
             .collect();
@@ -1558,7 +1558,7 @@ mod tests {
     }
 
     fn event(day: Date, hour: i8, summary: &str, all_day: bool) -> ical::Event {
-        let start = day.at(hour, 0, 0, 0).to_zoned(tz()).unwrap();
+        let start = day.at(hour, 0, 0, 0).to_zoned_datetime(tz()).unwrap();
         ical::Event {
             summary: summary.to_string(),
             location: None,
@@ -1827,7 +1827,10 @@ mod tests {
             ],
             ..State::default()
         };
-        let now = date(2026, 8, 1).at(8, 0, 0, 0).to_zoned(tz()).unwrap();
+        let now = date(2026, 8, 1)
+            .at(8, 0, 0, 0)
+            .to_zoned_datetime(tz())
+            .unwrap();
         let rows: Vec<Row> = AgendaPanel::rows(&state, &now).collect();
 
         let headings = rows.iter().filter(|r| matches!(r, Row::Day(_))).count();
@@ -1841,10 +1844,16 @@ mod tests {
             events: vec![event(date(2026, 8, 1), 9, "standup", false)],
             ..State::default()
         };
-        let during = date(2026, 8, 1).at(9, 30, 0, 0).to_zoned(tz()).unwrap();
-        let after = date(2026, 8, 1).at(10, 30, 0, 0).to_zoned(tz()).unwrap();
+        let during = date(2026, 8, 1)
+            .at(9, 30, 0, 0)
+            .to_zoned_datetime(tz())
+            .unwrap();
+        let after = date(2026, 8, 1)
+            .at(10, 30, 0, 0)
+            .to_zoned_datetime(tz())
+            .unwrap();
 
-        let marked = |now: &Zoned| match AgendaPanel::rows(&state, now).nth(1) {
+        let marked = |now: &ZonedDateTime| match AgendaPanel::rows(&state, now).nth(1) {
             Some(Row::Event { in_progress, .. }) => in_progress,
             _ => unreachable!("row 1 is the event"),
         };
@@ -2013,7 +2022,9 @@ mod tests {
         panel.shown.events = vec![event(day, 9, "standup", false)];
         panel.shown.error = None;
         let at = |hour: i8, minute: i8, second: i8| {
-            day.at(hour, minute, second, 0).to_zoned(tz()).unwrap()
+            day.at(hour, minute, second, 0)
+                .to_zoned_datetime(tz())
+                .unwrap()
         };
 
         let steps = [
@@ -2113,7 +2124,12 @@ mod tests {
     /// have been added since; one past it was out of sight, not absent.
     #[test]
     fn a_day_coming_into_the_window_is_not_news() {
-        let midnight = |day: Date| day.at(0, 0, 0, 0).to_zoned(tz()).unwrap().timestamp();
+        let midnight = |day: Date| {
+            day.at(0, 0, 0, 0)
+                .to_zoned_datetime(tz())
+                .unwrap()
+                .timestamp()
+        };
         let read = |first: Date, events: Vec<ical::Event>| State {
             events,
             built_for: Some(first),
@@ -2156,7 +2172,12 @@ mod tests {
     #[test]
     fn another_calendar_is_read_as_quietly_as_the_first() {
         let wed = date(2026, 10, 7);
-        let until = wed.at(0, 0, 0, 0).to_zoned(tz()).unwrap().timestamp() + Span::new().hours(72);
+        let until = wed
+            .at(0, 0, 0, 0)
+            .to_zoned_datetime(tz())
+            .unwrap()
+            .timestamp()
+            + Span::new().hours(72);
         let read = |file: &str, events: Vec<ical::Event>| State {
             events,
             built_for: Some(wed),

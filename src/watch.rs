@@ -35,7 +35,7 @@
 
 use std::collections::VecDeque;
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 
 /// How many entries are kept. Beyond this the oldest fall off the end.
 ///
@@ -47,7 +47,7 @@ const CAPACITY: usize = 200;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     /// When it happened.
-    pub at: Zoned,
+    pub at: ZonedDateTime,
     /// The panel that noticed, for grouping and for the reader's orientation.
     pub source: String,
     /// One line, in the past tense, naming the thing rather than the panel.
@@ -57,7 +57,7 @@ pub struct Event {
 impl Event {
     pub fn new(source: impl Into<String>, text: impl Into<String>) -> Self {
         Self {
-            at: Zoned::now(),
+            at: ZonedDateTime::now(),
             source: source.into(),
             text: text.into(),
         }
@@ -70,20 +70,20 @@ pub struct WatchLog {
     entries: VecDeque<Event>,
     /// When mirador started watching, shown as the last line so the log never
     /// implies it knows about anything earlier.
-    since: Zoned,
+    since: ZonedDateTime,
     /// The last moment the reader was known to be present.
     ///
     /// `None` until something says otherwise, and a rule line is drawn only
     /// when it is `Some` *and* has entries on both sides — a line in the wrong
     /// place is worse than no line, because it makes a claim.
-    seen_at: Option<Zoned>,
+    seen_at: Option<ZonedDateTime>,
 }
 
 impl Default for WatchLog {
     fn default() -> Self {
         Self {
             entries: VecDeque::new(),
-            since: Zoned::now(),
+            since: ZonedDateTime::now(),
             seen_at: None,
         }
     }
@@ -103,7 +103,7 @@ impl WatchLog {
         self.entries.iter()
     }
 
-    pub fn since(&self) -> &Zoned {
+    pub fn since(&self) -> &ZonedDateTime {
         &self.since
     }
 
@@ -114,7 +114,7 @@ impl WatchLog {
     /// looking, and the moments you most want this to be right are the ones
     /// where you glanced without touching anything.
     pub fn mark_seen(&mut self) {
-        self.seen_at = Some(Zoned::now());
+        self.seen_at = Some(ZonedDateTime::now());
     }
 
     /// How many of the newest entries arrived after the reader was last here.
@@ -223,7 +223,7 @@ mod tests {
     /// rather than which events fire. `only_losing_focus_marks_the_log_seen` in
     /// `app.rs` holds the wiring.
     ///
-    /// Timestamps come from `at`, not `Zoned::now()`. The first version of this
+    /// Timestamps come from `at`, not `ZonedDateTime::now()`. The first version of this
     /// test used real clock reads and failed about one run in three: `unseen`
     /// compares with `>`, and two `now()` calls in a tight loop can land on the
     /// same instant.

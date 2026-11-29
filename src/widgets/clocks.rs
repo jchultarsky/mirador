@@ -682,7 +682,7 @@ impl Panel for ClocksPanel {
         let zone = self.primary.zone.as_ref().ok()?;
         Some(
             jiff::Timestamp::now()
-                .to_zoned(zone.clone())
+                .to_zoned_datetime(zone.clone())
                 .strftime("%Z")
                 .to_string(),
         )
@@ -859,7 +859,7 @@ impl Panel for ClocksPanel {
                 return;
             }
         };
-        let local = now.to_zoned(primary_zone);
+        let local = now.to_zoned_datetime(primary_zone);
 
         // Seconds are wanted, but "HH:MM:SS" at block size needs about 62
         // columns and the clock panel rarely has that. So: try the full string
@@ -1163,7 +1163,7 @@ impl Panel for ClocksPanel {
             };
             match &clock.zone {
                 Ok(zone) => {
-                    let zoned = now.to_zoned(zone.clone());
+                    let zoned = now.to_zoned_datetime(zone.clone());
                     // A foreign clock on a different calendar day is the thing
                     // people actually get wrong, so it is called out.
                     let day_marker = match zoned.date().cmp(&local.date()) {
@@ -1333,7 +1333,7 @@ mod tests {
 
         let at = jiff::civil::date(2026, 10, 8)
             .at(9, 5, 7, 123_456_789)
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .expect("a real instant");
         let drawn = |format: &str| at.strftime(format).to_string();
         // jiff reads colons before any conversion, so `%:S` is the seconds

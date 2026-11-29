@@ -15,7 +15,7 @@
 //!   before mirador started, and a list that quietly begins mid-story implies
 //!   otherwise.
 
-use jiff::Zoned;
+use jiff::ZonedDateTime;
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;
@@ -372,8 +372,8 @@ impl Panel for WatchLogPanel {
 }
 
 /// `08:12`, or `Sat 08:12` once the log has been running past midnight.
-fn started(since: &Zoned) -> String {
-    if since.date() == Zoned::now().date() {
+fn started(since: &ZonedDateTime) -> String {
+    if since.date() == ZonedDateTime::now().date() {
         since.strftime("%H:%M").to_string()
     } else {
         since.strftime("%a %H:%M").to_string()

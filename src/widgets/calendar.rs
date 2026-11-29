@@ -146,7 +146,7 @@ impl CalendarPanel {
             keys: default_keys(),
             config,
             offset: 0,
-            today: jiff::Zoned::now().date(),
+            today: jiff::ZonedDateTime::now().date(),
         }
     }
 
@@ -428,7 +428,7 @@ impl Panel for CalendarPanel {
         // report a change only when it actually crossed. This ran every 30
         // seconds and assigned unconditionally, so it repainted the dashboard
         // 2,880 times a day to move a highlight once.
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         let moved = today != self.today;
         self.today = today;
         moved

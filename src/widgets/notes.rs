@@ -325,7 +325,7 @@ pub struct NotesPanel {
 
 impl NotesPanel {
     pub fn new(config: NotesConfig, path: std::path::PathBuf) -> anyhow::Result<Self> {
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         let store = NoteStore::load_or_seed(path, today)?;
         let mut panel = Self {
             store,
@@ -1244,7 +1244,7 @@ impl Panel for NotesPanel {
         // Only the date matters here: a note written or edited after midnight
         // is stamped with the new day. Nothing drawn depends on it, so the one
         // redraw a rollover asks for is a spare one, once a day.
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         let moved = today != self.today;
         self.today = today;
         moved
