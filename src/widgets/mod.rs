@@ -462,7 +462,7 @@ mod tests {
     /// A calendar with events tomorrow and three headlines, written and built
     /// for the sweep so the agenda and news panels have something to measure.
     fn sample_data(dir: &std::path::Path) -> (std::path::PathBuf, Vec<crate::feed::Story>) {
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         let tomorrow = today.tomorrow().unwrap_or(today);
         let ics = dir.join("sample.ics");
         std::fs::write(

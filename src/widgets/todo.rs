@@ -418,7 +418,7 @@ pub struct TodoPanel {
 impl TodoPanel {
     /// Build the panel, loading tasks from `path`.
     pub fn new(config: TodoConfig, path: std::path::PathBuf) -> anyhow::Result<Self> {
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         let store = TaskStore::load_or_seed(path, today)?;
         let sort = config.sort.parse().unwrap_or_default();
         let show_completed = config.show_completed;
@@ -1168,7 +1168,7 @@ impl Panel for TodoPanel {
         // This already compared; the answer was simply thrown away, so the
         // dashboard repainted every second to learn that the date had not
         // changed.
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         if today == self.today {
             return false;
         }

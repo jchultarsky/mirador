@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`jiff` 1.0.3**, the date and time library behind the clocks, the calendar
+  and the agenda. Its 1.0 renames one type and changes what subtracting two
+  instants returns; nothing a reader sees is different. On Windows, where
+  the time zone database is bundled rather than read from the system, it is
+  now 2026f.
+
 ## [1.22.3] - 2026-11-28
 
 ### Changed

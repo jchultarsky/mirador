@@ -423,7 +423,7 @@ impl App {
             update: crate::update::Found::default(),
             show_update_hint: true,
             watch: crate::watch::WatchLog::default(),
-            today: jiff::Zoned::now().date(),
+            today: jiff::ZonedDateTime::now().date(),
             picker: None,
             theme_picker: None,
             keymap_dialog: None,
@@ -792,7 +792,7 @@ impl App {
         // falling due, every other source can go quiet for days and leave the
         // panel looking broken. It is also the most useful divider a log of
         // "what changed while I was away" can have.
-        let today = jiff::Zoned::now().date();
+        let today = jiff::ZonedDateTime::now().date();
         if today != self.today {
             self.today = today;
             self.watch.push(crate::watch::Event::new(
@@ -3469,7 +3469,7 @@ mod tests {
         // second strictly after that moment and before the paste's own.
         let mut app = App::new(config_with(&["clocks"])).unwrap();
         app.show_update_hint = false;
-        let an_hour_ago = jiff::Zoned::now()
+        let an_hour_ago = jiff::ZonedDateTime::now()
             .checked_sub(jiff::Span::new().hours(1))
             .unwrap();
         app.watch.push(crate::watch::Event {
@@ -3478,8 +3478,8 @@ mod tests {
             text: "before".into(),
         });
         app.watch.mark_seen();
-        let seen = jiff::Zoned::now();
-        while jiff::Zoned::now() <= seen {
+        let seen = jiff::ZonedDateTime::now();
+        while jiff::ZonedDateTime::now() <= seen {
             std::hint::spin_loop();
         }
         app.watch.push(crate::watch::Event::new("test", "after"));

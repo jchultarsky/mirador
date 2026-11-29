@@ -29,24 +29,24 @@ use std::collections::BTreeSet;
 
 use jiff::civil::{Date, DateTime, Time, Weekday};
 use jiff::tz::TimeZone;
-use jiff::{Span, Timestamp, Unit, Zoned};
+use jiff::{Span, Timestamp, Unit, ZonedDateTime};
 
 /// One occurrence of an event, resolved to the local timezone.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Event {
     pub summary: String,
     pub location: Option<String>,
-    pub start: Zoned,
+    pub start: ZonedDateTime,
     /// When it ends. `None` for an event with no end and no duration, which
     /// RFC 5545 says lasts an instant (or, for an all-day event, the day).
-    pub end: Option<Zoned>,
+    pub end: Option<ZonedDateTime>,
     /// Drawn without a time, and sorted before timed events on the same day.
     pub all_day: bool,
 }
 
 impl Event {
     /// Whether `now` falls inside this event.
-    pub fn contains(&self, now: &Zoned) -> bool {
+    pub fn contains(&self, now: &ZonedDateTime) -> bool {
         if *now < self.start {
             return false;
         }
@@ -78,7 +78,7 @@ pub struct Calendar {
 ///
 /// The window is required rather than optional because an unbounded `RRULE` has
 /// infinitely many occurrences, and the panel only ever draws a few days.
-pub fn parse(text: &str, tz: &TimeZone, from: &Zoned, until: &Zoned) -> Calendar {
+pub fn parse(text: &str, tz: &TimeZone, from: &ZonedDateTime, until: &ZonedDateTime) -> Calendar {
     let mut calendar = Calendar::default();
 
     let lines = unfold(text);
@@ -271,8 +271,8 @@ type Parsed = (Event, Recurrence, Vec<Timestamp>);
 fn event_from(block: &[&str], tz: &TimeZone) -> Result<Option<Parsed>, String> {
     let mut summary = None;
     let mut location = None;
-    let mut start: Option<(Zoned, bool)> = None;
-    let mut end: Option<Zoned> = None;
+    let mut start: Option<(ZonedDateTime, bool)> = None;
+    let mut end: Option<ZonedDateTime> = None;
     let mut duration: Option<Span> = None;
     let mut rule = Recurrence::Once;
     let mut exceptions = Vec::new();
@@ -337,7 +337,7 @@ fn event_from(block: &[&str], tz: &TimeZone) -> Result<Option<Parsed>, String> {
 /// zone a rule repeats in: a meeting at 00:30 on the 1st in London is on the
 /// 31st in New York, and "monthly" means the 1st. [`Recurrence::expand`]
 /// steps in this zone and hands each occurrence over in the reader's.
-fn moment(property: &Property<'_>, tz: &TimeZone) -> Result<(Zoned, bool), String> {
+fn moment(property: &Property<'_>, tz: &TimeZone) -> Result<(ZonedDateTime, bool), String> {
     let value = property.value.trim();
 
     if property
@@ -348,7 +348,7 @@ fn moment(property: &Property<'_>, tz: &TimeZone) -> Result<(Zoned, bool), Strin
         let day = parse_date(value).ok_or_else(|| format!("unreadable date `{value}`"))?;
         let zoned = day
             .to_datetime(Time::midnight())
-            .to_zoned(tz.clone())
+            .to_zoned_datetime(tz.clone())
             .map_err(|e| format!("`{value}`: {e}"))?;
         return Ok((zoned, true));
     }
@@ -359,7 +359,7 @@ fn moment(property: &Property<'_>, tz: &TimeZone) -> Result<(Zoned, bool), Strin
     // malformed, and the `Z` is the one with a single meaning.
     if value.ends_with('Z') {
         let zoned = civil
-            .to_zoned(TimeZone::UTC)
+            .to_zoned_datetime(TimeZone::UTC)
             .map_err(|e| format!("`{value}`: {e}"))?;
         return Ok((zoned, false));
     }
@@ -374,7 +374,7 @@ fn moment(property: &Property<'_>, tz: &TimeZone) -> Result<(Zoned, bool), Strin
         .unwrap_or_else(|| tz.clone());
 
     let zoned = civil
-        .to_zoned(zone)
+        .to_zoned_datetime(zone)
         .map_err(|e| format!("`{value}`: {e}"))?;
     Ok((zoned, false))
 }
@@ -587,7 +587,7 @@ impl Recurrence {
                 "UNTIL" => {
                     let end = match parse_datetime(val) {
                         Some(civil) if val.ends_with('Z') => civil
-                            .to_zoned(TimeZone::UTC)
+                            .to_zoned_datetime(TimeZone::UTC)
                             .ok()
                             .map(|z| Until::Instant(z.timestamp())),
                         Some(civil) => Some(Until::Floating(civil)),
@@ -647,8 +647,8 @@ impl Recurrence {
         &self,
         event: &Event,
         exceptions: &[Timestamp],
-        from: &Zoned,
-        until: &Zoned,
+        from: &ZonedDateTime,
+        until: &ZonedDateTime,
     ) -> Vec<Event> {
         let skip: BTreeSet<Timestamp> = exceptions.iter().copied().collect();
         // The rule repeats in its own zone (see `moment`); the reader sees each
@@ -658,19 +658,22 @@ impl Recurrence {
         // 23 or 25 hours long: measured in seconds, a repeat that fell on one
         // ended at 01:00 or 23:00 and was still in progress into the next day.
         // jiff adds days to a zoned time on the calendar, keeping midnight.
-        let length: Option<Span> = event.end.as_ref().map(|end| {
+        // Otherwise it is the seconds between the two instants, as a `Span`
+        // so both kinds are added the same way. Subtracting timestamps gave
+        // that until jiff 1.0, where it became a `SignedDuration`.
+        let length: Option<Span> = event.end.as_ref().and_then(|end| {
             event
                 .all_day
                 .then(|| event.start.until((Unit::Day, end)).ok())
                 .flatten()
-                .unwrap_or_else(|| end.timestamp() - event.start.timestamp())
+                .or_else(|| end.timestamp().since(event.start.timestamp()).ok())
         });
 
-        let occurrence = |start: Zoned| -> Option<Event> {
+        let occurrence = |start: ZonedDateTime| -> Option<Event> {
             if skip.contains(&start.timestamp()) {
                 return None;
             }
-            let end: Option<Zoned> = length.and_then(|span| start.checked_add(span).ok());
+            let end: Option<ZonedDateTime> = length.and_then(|span| start.checked_add(span).ok());
             // Overlapping the window, not merely starting in it: a meeting that
             // began before you looked is the one you most want to see.
             let visible_until = end.as_ref().unwrap_or(&start);
@@ -756,7 +759,7 @@ impl Recurrence {
                     continue;
                 }
                 let civil = day.to_datetime(time);
-                let Ok(start) = civil.to_zoned(tz.clone()) else {
+                let Ok(start) = civil.to_zoned_datetime(tz.clone()) else {
                     continue;
                 };
                 let past = match rule_until {
@@ -880,7 +883,7 @@ fn first_step(
     freq: Freq,
     interval: i32,
     length: Option<Span>,
-    from: &Zoned,
+    from: &ZonedDateTime,
 ) -> usize {
     // An occurrence is shown if it ends after the window opens.
     let earliest = match length {
@@ -934,13 +937,15 @@ fn weekday(code: &str) -> Option<Weekday> {
 }
 
 /// A date in the local zone, for callers building a window.
-pub fn local_midnight(day: Date, tz: &TimeZone) -> Option<Zoned> {
-    day.to_datetime(Time::midnight()).to_zoned(tz.clone()).ok()
+pub fn local_midnight(day: Date, tz: &TimeZone) -> Option<ZonedDateTime> {
+    day.to_datetime(Time::midnight())
+        .to_zoned_datetime(tz.clone())
+        .ok()
 }
 
 /// Today, in `tz`.
 pub fn today(tz: &TimeZone) -> Date {
-    Timestamp::now().to_zoned(tz.clone()).date()
+    Timestamp::now().to_zoned_datetime(tz.clone()).date()
 }
 
 #[cfg(test)]
@@ -1071,10 +1076,10 @@ mod tests {
         out
     }
 
-    fn utc_window() -> (TimeZone, Zoned, Zoned) {
+    fn utc_window() -> (TimeZone, ZonedDateTime, ZonedDateTime) {
         let tz = TimeZone::UTC;
-        let from: Zoned = "2026-01-01T00:00:00[UTC]".parse().expect("from");
-        let until: Zoned = "2027-01-01T00:00:00[UTC]".parse().expect("until");
+        let from: ZonedDateTime = "2026-01-01T00:00:00[UTC]".parse().expect("from");
+        let until: ZonedDateTime = "2027-01-01T00:00:00[UTC]".parse().expect("until");
         (tz, from, until)
     }
 
@@ -1276,7 +1281,7 @@ mod tests {
         TimeZone::get("America/New_York").expect("a zone every tzdb has")
     }
 
-    fn window(from: (i16, i8, i8), to: (i16, i8, i8)) -> (Zoned, Zoned) {
+    fn window(from: (i16, i8, i8), to: (i16, i8, i8)) -> (ZonedDateTime, ZonedDateTime) {
         let tz = tz();
         (
             local_midnight(date(from.0, from.1, from.2), &tz).unwrap(),
@@ -1303,8 +1308,12 @@ mod tests {
     #[test]
     fn pathological_calendars_stay_bounded() {
         let tz = TimeZone::UTC;
-        let from = "2026-07-01T00:00:00Z[UTC]".parse::<Zoned>().expect("from");
-        let until = "2026-07-08T00:00:00Z[UTC]".parse::<Zoned>().expect("until");
+        let from = "2026-07-01T00:00:00Z[UTC]"
+            .parse::<ZonedDateTime>()
+            .expect("from");
+        let until = "2026-07-08T00:00:00Z[UTC]"
+            .parse::<ZonedDateTime>()
+            .expect("until");
 
         // A rule that would run past the heat death of the universe. The window
         // clips it; `COUNT` is not permitted to decide how much work happens.
@@ -1791,7 +1800,7 @@ END:VEVENT",
         let tz = tz();
         let from = date(2026, 8, 1)
             .at(14, 30, 0, 0)
-            .to_zoned(tz.clone())
+            .to_zoned_datetime(tz.clone())
             .unwrap();
         let to = local_midnight(date(2026, 8, 8), &tz).unwrap();
         let c = parse(

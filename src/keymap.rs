@@ -779,7 +779,7 @@ pub fn reset_file(path: &Path) -> Result<bool, String> {
         .map_err(|e| format!("could not read {}: {e}", path.display()))?;
     let note = format!(
         "Keys reset to the defaults by mirador on {}. What was set:",
-        jiff::Zoned::now().date()
+        jiff::ZonedDateTime::now().date()
     );
     match reset_text(&text, &note)? {
         Some(edited) => crate::store::write_atomic(path, &edited)
