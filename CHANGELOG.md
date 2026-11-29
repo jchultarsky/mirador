@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.22.4] - 2026-11-28
+
 ### Changed
 
 - **`jiff` 1.0.3**, the date and time library behind the clocks, the calendar
@@ -14,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instants returns; nothing a reader sees is different. On Windows, where
   the time zone database is bundled rather than read from the system, it is
   now 2026f.
+- **`sysinfo` 0.40.4, `toml` 1.2.3 and `ureq` 3.5.2**, as lockfile updates.
+  Nothing in mirador changed for them.
 
 ## [1.22.3] - 2026-11-28
 
@@ -2892,7 +2896,8 @@ in an earlier version — they are kept because the reasoning is worth having.
 - Task rows no longer shift horizontally when a task has no due date.
 - Key hints are no longer duplicated between the panel body and its frame.
 
-[Unreleased]: https://github.com/jchultarsky/mirador/compare/v1.22.3...HEAD
+[Unreleased]: https://github.com/jchultarsky/mirador/compare/v1.22.4...HEAD
+[1.22.4]: https://github.com/jchultarsky/mirador/compare/v1.22.3...v1.22.4
 [1.22.3]: https://github.com/jchultarsky/mirador/compare/v1.22.2...v1.22.3
 [1.22.2]: https://github.com/jchultarsky/mirador/compare/v1.22.1...v1.22.2
 [1.22.1]: https://github.com/jchultarsky/mirador/compare/v1.22.0...v1.22.1

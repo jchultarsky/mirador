@@ -2411,9 +2411,37 @@ and had to be added back was the one that did not.
   paths went unexercised. Both have since been run on macOS against a real
   terminal under `tmux` and report sensible figures. Windows has since been run
   too — see the platform note below.
-- **`1.22.3` is released**, as a GitHub release with binaries for macOS
+- **`1.22.4` is released**, as a GitHub release with binaries for macOS
   arm64, macOS x86-64, Linux x86-64, Linux aarch64 and Windows x86-64,
-  and published on crates.io. It is a patch release cut on 2026-11-28
+  and published on crates.io. It is a patch release cut on 2026-11-28,
+  the second that day, carrying dependency updates and nothing a reader
+  sees: `jiff` 1.0.3 (#335), and `sysinfo` 0.40.4, `toml` 1.2.3 and `ureq`
+  3.5.2 (#334). Only `jiff` needed code. Its 1.0 renames `Zoned` to
+  `ZonedDateTime` and `to_zoned` to `to_zoned_datetime`, which is nearly
+  the whole port; the one change by hand is in `ical`'s recurrence
+  expansion, where subtracting two timestamps now gives a
+  `SignedDuration`, so a timed event's length is taken with
+  `Timestamp::since`. It also carries #333, a loop in `textarea.rs`
+  rewritten for a clippy lint Rust 1.100 adds, with the first test to
+  select more than two lines of a note.
+
+  **It is the first release built on dist 0.34** (#332), so it is the
+  first without the hand-named `macos-15` runner.
+
+  **Do the rename with `perl -pi`, not `sed -E`**: BSD sed has no `\b`,
+  so the first pass matched nothing and said nothing. And **do not undo
+  a deliberate break with `git checkout <file>` while the port is
+  uncommitted** — that discards the port with it. Break with one edit
+  and restore with another, or commit first.
+
+  Step 0 was the merged `main` as a release build under tmux at 120x40
+  with a fresh home: every panel drew, the clock and its three zones
+  read right, weather, markets and news fetched, and `q` quit. The port
+  commit was driven the same way with a calendar holding a daily
+  recurring event in UTC and one in `Europe/Sofia`, and the agenda
+  showed both at the right local times.
+
+- **`1.22.3`** was a patch release cut on 2026-11-28
   carrying dependency updates and nothing a reader sees: `sysinfo` 0.40
   (#325, then 0.40.3 in #327), `toml` 1.2.2 (#323), `ureq` 3.5.1 (#324),
   and `anyhow` and `serde_json` patches (#327). Only `sysinfo` needed
