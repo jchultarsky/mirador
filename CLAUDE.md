@@ -2426,7 +2426,14 @@ and had to be added back was the one that did not.
   select more than two lines of a note.
 
   **It is the first release built on dist 0.34** (#332), so it is the
-  first without the hand-named `macos-15` runner.
+  first without the hand-named `macos-15` runner, and it went through
+  first time: the release run built all five targets and 21 assets, the
+  attestations on an archive and a Windows `-update` binary both trace
+  to `release.yml@refs/tags/v1.22.4` at `051a4b9` (the wrong-repository
+  control returned 404 for both), the shell installer still carries a
+  checksum for each archive and a glibc floor of 2.35, and it was live
+  on crates.io at 03:56 UTC on the 29th, nine minutes after Cut release
+  was dispatched at 03:47.
 
   **Do the rename with `perl -pi`, not `sed -E`**: BSD sed has no `\b`,
   so the first pass matched nothing and said nothing. And **do not undo
@@ -2500,8 +2507,8 @@ and had to be added back was the one that did not.
   the shell installer gains 0.33's migration of the `env` script for
   *flat* installs, which mirador's `CARGO_HOME` layout does not take. A
   local build has no archives, so its installer carries no checksums and
-  a different glibc floor; neither is a change. **No release has been cut
-  on 0.34 yet**, so the first one is the test of it.
+  a different glibc floor; neither is a change. 1.22.4 was the first
+  release cut on 0.34, and the test of it.
 
 - **`1.22.2`** was a patch release cut on 2026-10-22
   for a security advisory reported by @0323pin (#313): RUSTSEC-2026-0381,
