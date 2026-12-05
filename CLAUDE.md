@@ -2411,9 +2411,23 @@ and had to be added back was the one that did not.
   paths went unexercised. Both have since been run on macOS against a real
   terminal under `tmux` and report sensible figures. Windows has since been run
   too — see the platform note below.
-- **`1.22.4` is released**, as a GitHub release with binaries for macOS
+- **`1.22.5` is released**, as a GitHub release with binaries for macOS
   arm64, macOS x86-64, Linux x86-64, Linux aarch64 and Windows x86-64,
-  and published on crates.io. It is a patch release cut on 2026-11-28,
+  and published on crates.io. It is a patch release cut on 2026-12-05
+  carrying three Dependabot updates and nothing a reader sees: `jiff`
+  1.1.0 (#341), `sysinfo` 0.40.5 (#340), and `cargo-deny-action` 2.1.5
+  in CI (#339). None needed code. `jiff` 1.1.0 is worth having for its
+  fixes rather than its features: a `TimeZone::following` that looped
+  for ever on TZif data with no POSIX footer, and several panics beside
+  time-zone gaps, in the code the agenda's recurrences go through.
+
+  Step 0 was the merged `main` (`c6f65ee`) as a release build under tmux
+  at 120x40 with a fresh home: every panel drew, the clocks, weather,
+  markets and news loaded, a calendar holding a daily event in UTC and
+  one in `Europe/Sofia` showed both at the same local times as the
+  installed 1.22.4, and `q` quit.
+
+- **`1.22.4`** was a patch release cut on 2026-11-28,
   the second that day, carrying dependency updates and nothing a reader
   sees: `jiff` 1.0.3 (#335), and `sysinfo` 0.40.4, `toml` 1.2.3 and `ureq`
   3.5.2 (#334). Only `jiff` needed code. Its 1.0 renames `Zoned` to
