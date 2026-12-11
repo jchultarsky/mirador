@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reject** as an unknown key. Delete the line to run an older version against
   it. Every new config section has always had the same cost.
 
+### Security
+
+- **`serde_json` 1.0.157**, for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659, and **`serde` 1.0.230**, replacing the yanked 1.0.229.
+  Both are lockfile updates; nothing in mirador changed for them.
+
 ## [1.22.5] - 2026-12-05
 
 ### Changed
