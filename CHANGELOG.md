@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Every file mirador writes says which format it is in** (#344). The
+  config template, `todos.toml`, `notes.toml`, `watchlist.toml`,
+  `zones.toml`, `state.toml` and `update-check.toml` each start with a
+  top-level `format = 1`, the version of that file's layout. A file without
+  it is format 1. The number goes up only when an older mirador would misread
+  the file, never for an added setting. A file in a newer format is refused
+  with a message naming both numbers, rather than read wrongly and saved back
+  over. External panels may read these files and must not write them; the
+  plugin protocol document now says how to read them (discussion #343).
+
+### Changed
+
+- **`update-check.toml` ignores keys it does not know**, as every other file
+  mirador writes already did. An older mirador still discards a cache that
+  has `format` in it, which costs it one extra version check.
+- **A config written by 1.23.0 has a `format` line that 1.22.x and earlier
+  reject** as an unknown key. Delete the line to run an older version against
+  it. Every new config section has always had the same cost.
+
+### Security
+
+- **`serde_json` 1.0.157**, for RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659, and **`serde` 1.0.230**, replacing the yanked 1.0.229.
+  Both are lockfile updates; nothing in mirador changed for them.
+
 ## [1.22.5] - 2026-12-05
 
 ### Changed

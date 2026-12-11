@@ -107,6 +107,44 @@ join grace, then 250 ms to abort, about one second in all — for the process
 supervisor to finish that grace-then-terminate sequence before terminal
 restoration. A failed panel can be restarted with `r`.
 
+## Reading Mirador's files
+
+A plugin may read the files Mirador keeps — the config, `todos.toml`,
+`notes.toml`, `watchlist.toml`, `zones.toml`, `state.toml` — and must not write
+them. They belong to the user, Mirador rewrites them whenever the user edits
+something from a panel, and a second writer can lose their changes. Anything a
+plugin needs to keep goes in a file of its own.
+
+The config is at the path `--config` names, else `MIRADOR_CONFIG`, else
+`mirador/config.toml` under the platform's config directory. The other files
+are under the platform's data directory, at the paths the config gives them
+(`[todo].file`, `[notes].file` and so on) or beside one another by default;
+pressing `o` in a panel shows its file. Do not hard-code one platform's
+layout.
+
+From Mirador 1.23.0 every one of these files has a top-level integer
+`format`, the version of that file's layout:
+
+```toml
+format = 1
+
+symbols = ["AAPL", "BRK.B", "^GSPC"]
+```
+
+Read it before anything else, and:
+
+- treat a missing `format` as `1`, which is what every file written before
+  1.23.0 is;
+- refuse a `format` greater than the one you were written for, rather than
+  guessing. Mirador raises it only when an older reader would misread the
+  file: a key renamed, removed, or given a new meaning;
+- ignore keys you do not know. Adding an optional key does not change the
+  format.
+
+Each file has its own number, so a new task-file format does not change the
+watchlist's. The format is separate from this protocol's version: a plugin can
+speak protocol v1 and still meet a file in a format it was not written for.
+
 ## Bounds
 
 The host applies these v1 limits independently to every panel:

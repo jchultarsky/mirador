@@ -369,6 +369,7 @@ const WATCHLIST_FILE: crate::store::TomlFile = crate::store::TomlFile {
     what: "the watchlist",
     header: "# mirador watchlist. Safe to edit by hand.\n\
              # Only the symbols live here — prices are never written to disk.",
+    format: 1,
 };
 
 impl Watchlist {
@@ -1000,8 +1001,12 @@ symbols = [
     /// Reading and writing go through [`crate::store::TomlFile`] now, and a
     /// file someone keeps by hand must come back exactly as it was. Removed
     /// before the save, so the comparison is of what the save wrote.
+    ///
+    /// The one difference is the `format = 1` line 1.23.0 writes after the
+    /// header (#344). A file that already has it comes back unchanged:
+    /// `crate::store` tests that once, for every store.
     #[test]
-    fn a_file_from_1_20_0_is_written_back_byte_for_byte() {
+    fn a_file_from_1_20_0_comes_back_with_only_its_format_added() {
         let (_, guard) = watchlist("bytes", &[]);
         let path = guard.join("watchlist.toml");
         std::fs::write(&path, WRITTEN_BY_1_20_0).unwrap();
@@ -1012,7 +1017,10 @@ symbols = [
         list.dirty = true;
         list.save().unwrap();
 
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), WRITTEN_BY_1_20_0);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            crate::store::testing::with_format_added(WRITTEN_BY_1_20_0)
+        );
     }
 
     #[test]

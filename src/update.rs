@@ -47,8 +47,13 @@ const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 const ENDPOINT: &str = "https://crates.io/api/v1/crates/mirador";
 
 /// What the last check found, persisted between runs.
+///
+/// Unknown keys are ignored, as in every other file mirador writes. They were
+/// refused until 1.23.0, and that cost no more than one extra check, but it
+/// meant the `format` key that release added emptied the cache for every
+/// version before it.
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default)]
 struct Cache {
     /// The newest stable version crates.io reported.
     latest: Option<String>,
@@ -159,22 +164,27 @@ fn fresh(cache: &Cache) -> bool {
     (0..CACHE_FOR.as_secs().cast_signed()).contains(&age)
 }
 
+/// The [`format`](crate::store::check_format) of the update cache.
+const FORMAT: u32 = 1;
+
 fn read_cache(path: &Path) -> Cache {
     // Every failure is the same failure: there is no usable cache, so check.
+    // A cache in a newer format is one of them.
     std::fs::read_to_string(path)
         .ok()
+        .filter(|text| crate::store::check_format(text, path, FORMAT).is_ok())
         .and_then(|text| toml::from_str(&text).ok())
         .unwrap_or_default()
 }
 
 fn write_cache(path: &Path, cache: &Cache) -> Result<()> {
     let body = toml::to_string_pretty(cache)?;
-    crate::store::write_atomic(
+    crate::store::write_versioned(
         path,
-        &format!(
-            "# Written by mirador's update check, which is off unless\n\
-             # `[general].check_for_updates` turns it on. Safe to delete.\n\n{body}"
-        ),
+        "# Written by mirador's update check, which is off unless\n\
+         # `[general].check_for_updates` turns it on. Safe to delete.",
+        FORMAT,
+        &body,
     )
 }
 
@@ -254,6 +264,21 @@ pub fn default_path(data_dir: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use crate::store::testing::TempDir;
+
+    /// #344: a cache in a newer format is no cache, and is not written over.
+    #[test]
+    fn a_newer_cache_is_ignored_and_kept() {
+        let dir = TempDir::new("update-newer");
+        let path = dir.join("update-check.toml");
+        let newer = format!(
+            "format = 2\nlatest = \"9.9.9\"\nchecked_at = {}\n",
+            now_seconds()
+        );
+        std::fs::write(&path, &newer).unwrap();
+        assert!(read_cache(&path).latest.is_none());
+        assert!(write_cache(&path, &Cache::default()).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+    }
 
     #[test]
     fn a_higher_version_in_any_position_is_newer() {

@@ -326,6 +326,9 @@ pub fn migrate(contents: &str) -> std::result::Result<(String, Vec<String>), Ref
 pub fn migrate_file(path: &Path) -> Result<Report> {
     let contents = std::fs::read_to_string(path)
         .with_context(|| format!("reading config {}", path.display()))?;
+    // A newer mirador's config is not stale. Its unknown keys are ones this
+    // version has not heard of yet, and no rule here may touch them.
+    crate::store::check_format(&contents, path, crate::config::FORMAT)?;
 
     // Already valid: nothing to do. Checked first so a healthy config is never
     // rewritten and never gains a stray backup file.
@@ -368,6 +371,20 @@ pub fn migrate_file(path: &Path) -> Result<Report> {
 mod tests {
     use super::*;
     use crate::store::testing::TempDir;
+
+    /// #344: a newer mirador's config fails to parse here for the same reason
+    /// a stale one does — keys this version does not know — and must not be
+    /// "migrated". It is refused for its format and left as it was.
+    #[test]
+    fn a_newer_config_is_not_migrated() {
+        let dir = TempDir::new("migrate-newer");
+        let path = dir.join("config.toml");
+        let newer = "format = 2\n\n[weather]\nforecast_days = 3\n";
+        std::fs::write(&path, newer).unwrap();
+        let error = format!("{:#}", migrate_file(&path).expect_err("refused"));
+        assert!(error.contains("format 2"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+    }
 
     /// Same hazard as `layout_edit`: `str::lines()` strips the `\r`, so a
     /// migration of a Windows config rewrote every line in it.

@@ -187,7 +187,8 @@ link.rs      OSC 8 hyperlinks punched into rendered cells — one self-contained
 zones.rs     world clocks as a data file, plus the city→zone table
 migrate.rs   textual in-place upgrade of configs written by older versions
 layout_edit.rs surgical `[layout]` rewrites, so panel changes reach the config
-store.rs     write_atomic — every file mirador owns goes through it
+store.rs     write_atomic — every file mirador owns goes through it — and
+             check_format, the `format` key every one of them carries
 state.rs     UI-changed preferences, remembered across restarts
 update.rs    the opt-in update check — off unless the config turns it on
 upgrade.rs   `--update`: hands an installer copy to `mirador-update` and a
@@ -331,7 +332,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 570 of them, including the ones mirador
+    trip through `toml` discards all 574 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.
@@ -2002,8 +2003,10 @@ behaviour was recorded as deliberate — "silently keeping half a file is worse"
 and that reasoning does not survive contact with this particular file: nobody
 hand-writes it, so there is no typo for strictness to catch, and an older binary
 drops the unknown value on its next save regardless. Ignoring it is strictly less
-loss. Now the only strict one is `update-check.toml`, which is a cache; the worst
-a stale one costs is one extra version check.
+loss. That left `update-check.toml` as the only strict one, a cache whose worst
+cost was one extra version check, until 1.23.0 made it tolerant too: the
+`format` key that release added would otherwise have emptied every newer
+cache for an older reader, which still happens to 1.22.x and earlier.
 
 Everything else was already right. `todos.toml`, the notes file and
 `watchlist.toml` have not changed shape since `0.1.0` — verified by diffing the
@@ -2015,6 +2018,41 @@ pinned by tests rather than asserted — `the_compatibility_promise_about_config
 for the config half and `a_task_file_survives_a_version_in_either_direction`
 for the data half. A promise nothing checks is the same shape as a test that
 cannot fail.
+
+**File formats — added in 1.23.0 (#344).** Discussion #343 asked whether
+a plugin could read `watchlist.toml`. The answer was yes, read-only, with a
+promise that "any breaking change will come with a version bump". There was
+no number to bump, so every TOML file mirador writes now has a top-level
+`format`, all `1`. A few points that would otherwise be argued again:
+
+- **One number per file, not one for all of them.** A new task-file layout
+  says nothing about the watchlist, and a plugin reads one file.
+- **A missing key is format 1, and existing configs are not rewritten** to
+  add it. Every file since 0.1.0 already has the layout format 1 names,
+  which is the Phase 4 audit's finding, and invariant 16 forbids an edit that
+  changes nothing.
+- **An added key is not a bump.** The compatibility rules above already
+  cover that: data files ignore unknown keys, and the config rejects them.
+  A bump means an older reader would *misread* the file.
+- **A newer format is refused, not read leniently.** This looks like it
+  contradicts "a newer file opens in an older mirador", and it does not.
+  That promise covers additive changes. A bump marks a change an older
+  reader cannot read correctly, and reading it leniently and then saving
+  would lose data with no warning. The config and the four lists stop
+  startup with a message. `state.toml` and the update cache read as empty,
+  as a corrupt one does, because refusing to start over a sort order is out
+  of proportion.
+- **The check runs before the config is parsed**, in `Config::load`,
+  `migrate_file`, `keymap::read_keys` and `keymap::reset_file`. Otherwise a
+  newer config is refused for its first new key, which sends the reader to
+  fix a "typo", and `--migrate-config` might try to "migrate" it.
+- **No mirador saves over a file in a newer format** than it writes, which
+  is `refuse_to_overwrite_newer` in every write path. This is the part
+  that prevents data loss; the read refusal only makes the reason visible.
+
+When a format 2 arrives, its migration goes in `migrate.rs`, and the read
+check then has to accept the older number as well. `check_format` already
+does, since it refuses only numbers above `known`.
 
 ### Phase 5 — cut 1.0.0
 

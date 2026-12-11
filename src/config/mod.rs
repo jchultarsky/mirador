@@ -54,10 +54,20 @@ pub use widgets::{
 #[allow(unused_imports)]
 pub use widgets::NewsFeed;
 
+/// The [`format`](crate::store::check_format) of `config.toml`, which the
+/// shipped template declares.
+pub const FORMAT: u32 = 1;
+
 /// Top-level configuration.
 #[derive(Debug, Clone, Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    /// The version of this file's layout. Checked by
+    /// [`crate::store::check_format`] before the rest of the file is read,
+    /// so that a newer config is refused for being newer rather than for
+    /// whichever of its new keys comes first; here it only has to be
+    /// accepted, and nothing reads it.
+    pub format: Option<i64>,
     pub general: General,
     /// External panels are opt-in and named explicitly. An empty list performs
     /// no discovery, imports no runtime and starts no process.
@@ -195,6 +205,7 @@ impl Config {
 
         let raw = std::fs::read_to_string(&path)
             .with_context(|| format!("reading config {}", path.display()))?;
+        crate::store::check_format(&raw, &path, FORMAT)?;
         let mut config: Self =
             toml::from_str(&raw).map_err(|e| stale_config_hint(&e, &raw, &path))?;
         config.resolve_theme(&path)?;
@@ -802,6 +813,50 @@ fn expand_tilde(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    /// #344: the template a first run writes says which format it is, and
+    /// says the number this build reads.
+    #[test]
+    fn the_shipped_config_declares_the_current_format() {
+        let table: toml::Table = DEFAULT_CONFIG.parse().expect("parses");
+        assert_eq!(
+            table.get("format").and_then(toml::Value::as_integer),
+            Some(i64::from(FORMAT))
+        );
+        let config: Config = toml::from_str(DEFAULT_CONFIG).expect("loads");
+        assert_eq!(config.format, Some(i64::from(FORMAT)));
+    }
+
+    /// A config from a newer mirador is refused because it is newer — not
+    /// because of the first new key in it, which would send the reader off
+    /// to fix a "typo" that is a setting this version has never heard of.
+    #[test]
+    fn a_newer_config_is_refused_for_its_format_not_its_keys() {
+        let dir = TempDir::new("config-newer");
+        let path = dir.join("config.toml");
+        let newer = "format = 2\n\n[general]\nsomething_new = true\n";
+        std::fs::write(&path, newer).unwrap();
+        let error = format!("{:#}", Config::load(path.clone()).expect_err("refused"));
+        assert!(error.contains("format 2"), "{error}");
+        assert!(error.contains("Update mirador"), "{error}");
+        assert!(!error.contains("something_new"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+    }
+
+    /// Every config written before 1.23.0 has no `format`, and loads as it
+    /// always did; one that names a format it should not is refused.
+    #[test]
+    fn a_config_without_a_format_loads_and_a_wrong_one_does_not() {
+        let dir = TempDir::new("config-format");
+        let path = dir.join("config.toml");
+        std::fs::write(&path, "[general]\ntick_rate_ms = 500\n").unwrap();
+        let (config, _) = Config::load(path.clone()).expect("loads");
+        assert_eq!(config.format, None);
+
+        std::fs::write(&path, "format = 0\n\n[general]\n").unwrap();
+        let error = format!("{:#}", Config::load(path).expect_err("refused"));
+        assert!(error.contains("whole number from 1"), "{error}");
+    }
+
     /// A config that is a link into a dotfiles repository is reset by moving
     /// the link aside, not by writing the defaults through it: the curated file
     /// stays as it was, the backup is the link to it, and the defaults land in a
