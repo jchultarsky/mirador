@@ -777,6 +777,7 @@ pub fn reset_text(text: &str, note: &str) -> Result<Option<String>, String> {
 pub fn reset_file(path: &Path) -> Result<bool, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("could not read {}: {e}", path.display()))?;
+    crate::store::check_format(&text, path, crate::config::FORMAT).map_err(|e| e.to_string())?;
     let note = format!(
         "Keys reset to the defaults by mirador on {}. What was set:",
         jiff::ZonedDateTime::now().date()
@@ -1583,6 +1584,7 @@ pub fn read_keys(path: &Path) -> Result<(KeyTables, Keymap), String> {
     }
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("could not read {}: {e}", path.display()))?;
+    crate::store::check_format(&text, path, crate::config::FORMAT).map_err(|e| e.to_string())?;
     let mut table: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
     let shell = table
         .remove("keys")
@@ -2100,6 +2102,21 @@ mod tests {
             let error = reset_text(text, NOTE).expect_err(text);
             assert!(error.contains("by hand"), "{text}: {error}");
         }
+    }
+
+    /// #344: neither the key map's reload nor `--reset-keys` reads or edits
+    /// a config a newer mirador wrote.
+    #[test]
+    fn keys_are_neither_read_from_nor_reset_in_a_newer_config() {
+        let dir = TempDir::new("keys-newer");
+        let path = dir.join("config.toml");
+        let newer = "format = 2\n\n[keys]\nquit = \"x\"\n";
+        std::fs::write(&path, newer).expect("write");
+        let error = read_keys(&path).expect_err("refused");
+        assert!(error.contains("format 2"), "{error}");
+        let error = reset_file(&path).expect_err("refused");
+        assert!(error.contains("format 2"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
     }
 
     #[test]

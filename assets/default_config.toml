@@ -15,6 +15,12 @@
 #
 # Docs: https://github.com/jchultarsky/mirador#configuration
 
+# The version of this file's layout, not of mirador. It moves only when a
+# setting is renamed, removed or given a new meaning, so anything reading this
+# file can tell when it has met one it does not understand. Adding a setting
+# does not move it. A config without this line is format 1.
+format = 1
+
 [general]
 # How long mirador waits for a key or resize before looking around again,
 # in milliseconds. Not a frame budget: the screen is redrawn when something

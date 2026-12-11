@@ -9,8 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
-use serde::{Serialize, de::DeserializeOwned};
+use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 /// Replace `path`'s contents with `contents`, or leave the file as it was.
 ///
@@ -329,6 +329,8 @@ pub struct TomlFile {
     pub what: &'static str,
     /// The comment the file opens with, without the newline that ends it.
     pub header: &'static str,
+    /// The [`format`](check_format) this version of mirador reads and writes.
+    pub format: u32,
 }
 
 impl TomlFile {
@@ -343,6 +345,7 @@ impl TomlFile {
         }
         let raw = std::fs::read_to_string(path)
             .with_context(|| format!("reading {} from {}", self.what, path.display()))?;
+        check_format(&raw, path, self.format)?;
         toml::from_str(&raw)
             .map(Some)
             .with_context(|| format!("parsing {} in {}", self.what, path.display()))
@@ -354,11 +357,102 @@ impl TomlFile {
     /// A borrow, and that is the point of the signature: each store used to
     /// copy its whole list into a wrapper only to serialise it, and now hands
     /// over a view of the list where it stands.
+    ///
+    /// The file says which [`format`](check_format) it is in, on the first
+    /// line after the header, and a file in a newer one is left alone.
     pub fn write<T: Serialize + ?Sized>(&self, path: &Path, value: &T) -> Result<()> {
+        refuse_to_overwrite_newer(path, self.format)?;
         let body =
             toml::to_string_pretty(value).with_context(|| format!("serialising {}", self.what))?;
-        write_atomic(path, &format!("{}\n\n{body}", self.header))
+        write_atomic(
+            path,
+            &format!("{}\n\nformat = {}\n\n{body}", self.header, self.format),
+        )
     }
+}
+
+/// What `format` a TOML document declares, or `None` when it declares none,
+/// which is format 1. Also `None` when the text is not TOML at all: the
+/// caller's own parse says what is wrong with it, better than this could.
+fn declared_format(raw: &str) -> Option<toml::Value> {
+    /// The one key wanted, out of a document whose other keys are ignored.
+    #[derive(Deserialize)]
+    struct Head {
+        format: Option<toml::Value>,
+    }
+    toml::from_str::<Head>(raw)
+        .ok()
+        .and_then(|head| head.format)
+}
+
+/// Refuse a file whose `format` this version of mirador cannot read.
+///
+/// Every TOML file mirador writes — the config template, the tasks, notes,
+/// watchlist and world clocks, the remembered preferences, the update cache —
+/// carries a top-level `format`: the version of *that file's* layout, not of
+/// mirador. Each file counts on its own, and every one is format 1 today. A
+/// file without the key is format 1 too, because every file written since
+/// 0.1.0 has the layout format 1 names (#344).
+///
+/// Adding an optional key is not a new format; ignoring it is how an older
+/// reader copes. A new format means an older reader would *misread* the
+/// file — a key renamed, removed, or given a new meaning — so the older
+/// reader is told to stop rather than left to guess. That is the promise
+/// made to plugins in discussion #343, which may read these files but must
+/// not write them: a breaking change always moves this number.
+///
+/// Refuses a number above `known`, naming both, and anything that is not a
+/// whole number from 1. The value is quoted back clipped, since the file
+/// may say anything at all.
+pub fn check_format(raw: &str, path: &Path, known: u32) -> Result<()> {
+    let Some(value) = declared_format(raw) else {
+        return Ok(());
+    };
+    match value.as_integer() {
+        Some(n) if n > i64::from(known) => bail!(
+            "{} is format {n}, written by a newer mirador; this one reads up to \
+             format {known}. Update mirador to open it.",
+            path.display()
+        ),
+        Some(n) if n >= 1 => Ok(()),
+        _ => {
+            let shown: String = value.to_string().chars().take(40).collect();
+            bail!(
+                "`format` in {} must be a whole number from 1, not {shown}",
+                path.display()
+            )
+        }
+    }
+}
+
+/// Refuse to replace a file written in a newer format than `known`.
+///
+/// An older mirador that read such a file would not understand it, and one
+/// that wrote over it would throw away whatever the newer one put there. A
+/// file that cannot be read, or says nothing about its format, is no reason
+/// to refuse: the first is a save that will fail on its own terms, and the
+/// second is format 1.
+fn refuse_to_overwrite_newer(path: &Path, known: u32) -> Result<()> {
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return Ok(());
+    };
+    if let Some(n) = declared_format(&raw).and_then(|value| value.as_integer())
+        && n > i64::from(known)
+    {
+        bail!(
+            "not saving over {}: it is format {n}, written by a newer mirador, \
+             and this one writes format {known}",
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+/// Write `body` to `path` under `header`, as [`TomlFile::write`] does, for a
+/// file that serialises itself rather than going through [`TomlFile`].
+pub fn write_versioned(path: &Path, header: &str, format: u32, body: &str) -> Result<()> {
+    refuse_to_overwrite_newer(path, format)?;
+    write_atomic(path, &format!("{header}\n\nformat = {format}\n\n{body}"))
 }
 
 /// The line ending a file already uses.
@@ -427,6 +521,14 @@ pub(crate) mod testing {
     use std::path::{Path, PathBuf};
     use std::sync::atomic::{AtomicU64, Ordering};
 
+    /// A file an older mirador wrote, as this one writes it back: the same
+    /// bytes with `format = 1` after the header comment, which is the only
+    /// change the format added to a store's output.
+    pub fn with_format_added(old: &str) -> String {
+        let (header, body) = old.split_once("\n\n").expect("a header and a body");
+        format!("{header}\n\nformat = 1\n\n{body}")
+    }
+
     /// A scratch directory of a test's own, created empty and removed when
     /// it drops — on a failed assertion too, which is what the hand-rolled
     /// `remove_dir_all` at the foot of a test never managed.
@@ -489,6 +591,172 @@ pub(crate) mod testing {
 mod tests {
     use super::testing::{TempDir, leftovers};
     use super::*;
+
+    /// A store as the four real ones are, for the format tests below: a header,
+    /// a format, and a list.
+    const LIST: TomlFile = TomlFile {
+        what: "the list",
+        header: "# a list",
+        format: 1,
+    };
+
+    #[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
+    struct Listed {
+        items: Vec<String>,
+    }
+
+    fn listed(items: &[&str]) -> Listed {
+        Listed {
+            items: items.iter().map(ToString::to_string).collect(),
+        }
+    }
+
+    /// #344: every store says which format it wrote, on its own line after the
+    /// header, where a plugin reading the file finds it first.
+    #[test]
+    fn a_store_says_which_format_it_wrote() {
+        let dir = TempDir::new("format-written");
+        let path = dir.join("list.toml");
+        LIST.write(&path, &listed(&["a"])).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "# a list\n\nformat = 1\n\nitems = [\"a\"]\n"
+        );
+    }
+
+    /// A file that already says its format is written back as it was read, so
+    /// a file kept in version control changes once, when 1.23.0 first saves
+    /// it, and never again on that account.
+    #[test]
+    fn a_file_that_says_its_format_comes_back_unchanged() {
+        let dir = TempDir::new("format-round-trip");
+        let path = dir.join("list.toml");
+        LIST.write(&path, &listed(&["a", "b"])).unwrap();
+        let first = std::fs::read_to_string(&path).unwrap();
+        let read: Listed = LIST.read(&path).unwrap().expect("a file");
+        LIST.write(&path, &read).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), first);
+    }
+
+    /// Every file written before 1.23.0 is format 1 and says nothing about it.
+    #[test]
+    fn a_file_that_names_no_format_is_format_1() {
+        let dir = TempDir::new("format-absent");
+        let path = dir.join("list.toml");
+        std::fs::write(&path, "# a list\n\nitems = [\"a\"]\n").unwrap();
+        assert_eq!(LIST.read::<Listed>(&path).unwrap(), Some(listed(&["a"])));
+    }
+
+    /// A newer format is refused, and the message says what to do: both
+    /// numbers, the file, and "update mirador". Its new keys are not what it
+    /// is refused for — an older reader would ignore those and misread the
+    /// rest, which is the failure this exists to prevent.
+    #[test]
+    fn a_newer_format_is_refused_by_number_not_misread() {
+        let dir = TempDir::new("format-newer");
+        let path = dir.join("list.toml");
+        std::fs::write(&path, "format = 2\nitems = [\"a\"]\nrenamed = [\"b\"]\n").unwrap();
+        let error = format!("{:#}", LIST.read::<Listed>(&path).expect_err("refused"));
+        for wanted in [
+            path.display().to_string().as_str(),
+            "format 2",
+            "up to format 1",
+            "Update mirador",
+        ] {
+            assert!(error.contains(wanted), "{wanted:?} missing from {error:?}");
+        }
+    }
+
+    /// The current format and every earlier one are read; nothing else is.
+    #[test]
+    fn a_format_must_be_a_whole_number_from_1() {
+        let path = Path::new("list.toml");
+        assert!(check_format("format = 1", path, 1).is_ok());
+        assert!(
+            check_format("format = 1", path, 3).is_ok(),
+            "an older format"
+        );
+        assert!(check_format("format = 3", path, 3).is_ok());
+        for wrong in [
+            "format = 0",
+            "format = -1",
+            "format = \"1\"",
+            "format = 1.0",
+            "format = true",
+            "format = [1]",
+        ] {
+            let error = check_format(wrong, path, 1).expect_err(wrong).to_string();
+            assert!(error.contains("whole number from 1"), "{wrong}: {error}");
+        }
+    }
+
+    /// The value is quoted back, and the file may hold anything at all: the
+    /// same bound `themes` puts on a colour it refuses.
+    #[test]
+    fn a_wrong_format_is_quoted_back_clipped() {
+        let huge = "x".repeat(100_000);
+        let error = check_format(&format!("format = \"{huge}\""), Path::new("f"), 1)
+            .expect_err("a string")
+            .to_string();
+        assert!(error.len() < 200, "{} bytes", error.len());
+    }
+
+    /// Text that is not TOML is left to the caller's own parse, whose message
+    /// says where it broke; a format check cannot say anything better.
+    #[test]
+    fn text_that_is_not_toml_is_left_to_the_real_parse() {
+        let dir = TempDir::new("format-broken");
+        let path = dir.join("list.toml");
+        std::fs::write(&path, "format = 2\nitems = [\n").unwrap();
+        assert!(check_format("format = 2\nitems = [\n", &path, 1).is_ok());
+        let error = format!("{:#}", LIST.read::<Listed>(&path).expect_err("broken"));
+        assert!(error.contains("parsing the list"), "{error}");
+    }
+
+    /// An older mirador never writes over a newer one's file: whatever the
+    /// newer one put there would be lost, by a program that could not have
+    /// known it was there. The file is left byte for byte.
+    #[test]
+    fn a_file_in_a_newer_format_is_never_saved_over() {
+        let dir = TempDir::new("format-guard");
+        let path = dir.join("list.toml");
+        let newer = "format = 2\nitems = [\"kept\"]\n";
+        std::fs::write(&path, newer).unwrap();
+
+        let error = format!(
+            "{:#}",
+            LIST.write(&path, &listed(&["lost"])).expect_err("refused")
+        );
+        assert!(error.contains("not saving over"), "{error}");
+        assert!(error.contains("format 2"), "{error}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+
+        let error = write_versioned(&path, "# h", 1, "x = 1\n").expect_err("refused");
+        assert!(format!("{error:#}").contains("not saving over"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+    }
+
+    /// The guard is only for a *newer* file. One in this format, an older one,
+    /// one with no format and one too broken to read are all written over, as
+    /// every save did before.
+    #[test]
+    fn only_a_newer_file_is_protected() {
+        let dir = TempDir::new("format-unguarded");
+        let path = dir.join("list.toml");
+        for before in [
+            "format = 1\n",
+            "items = []\n",
+            "format = 0\n",
+            "not [toml\n",
+        ] {
+            std::fs::write(&path, before).unwrap();
+            LIST.write(&path, &listed(&["new"])).expect(before);
+            assert!(
+                std::fs::read_to_string(&path).unwrap().contains("\"new\""),
+                "{before:?} was not written over"
+            );
+        }
+    }
 
     /// A factory reset has to leave these files gone from where mirador looks,
     /// without destroying them. Both halves matter and the second is the one

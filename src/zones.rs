@@ -634,6 +634,7 @@ const FILE: crate::store::TomlFile = crate::store::TomlFile {
     header: "# mirador world clocks. Safe to edit by hand.\n\
              # The first is the one drawn large. `[clocks].zones` in your config\n\
              # seeds this on a first run and is not read again.",
+    format: 1,
 };
 
 /// The label a clock is given: the one typed, or, when none was, the city in
@@ -1009,8 +1010,12 @@ timezone = "Asia/Tokyo"
     /// Reading and writing go through [`crate::store::TomlFile`] now, and a
     /// file someone keeps by hand must come back exactly as it was. Removed
     /// before the save, so the comparison is of what the save wrote.
+    ///
+    /// The one difference is the `format = 1` line 1.23.0 writes after the
+    /// header (#344). A file that already has it comes back unchanged:
+    /// `crate::store` tests that once, for every store.
     #[test]
-    fn a_file_from_1_20_0_is_written_back_byte_for_byte() {
+    fn a_file_from_1_20_0_comes_back_with_only_its_format_added() {
         let dir = TempDir::new("zones-bytes");
         let path = dir.join("zones.toml");
         std::fs::write(&path, WRITTEN_BY_1_20_0).unwrap();
@@ -1022,7 +1027,10 @@ timezone = "Asia/Tokyo"
         zones.save().unwrap();
 
         let written = std::fs::read_to_string(&path);
-        assert_eq!(written.unwrap(), WRITTEN_BY_1_20_0);
+        assert_eq!(
+            written.unwrap(),
+            crate::store::testing::with_format_added(WRITTEN_BY_1_20_0)
+        );
     }
 
     /// Every zone in the picker has to be one jiff will actually accept.

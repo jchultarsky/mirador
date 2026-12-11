@@ -324,6 +324,7 @@ const FILE: crate::store::TomlFile = crate::store::TomlFile {
     header: "# mirador tasks. Safe to edit by hand or keep in version control.\n\
              # Fields: id, title, notes, due (YYYY-MM-DD), priority \
              (high|medium|low|none), tags, done, completed, created.",
+    format: 1,
 };
 
 /// An owned, persisted collection of tasks.
@@ -1066,8 +1067,12 @@ created = "2026-10-07"
     /// file in somebody's version control must not change by so much as a
     /// blank line because of it. The file is removed between the load and
     /// the save, so what is compared is what the save wrote.
+    ///
+    /// The one difference is the `format = 1` line 1.23.0 writes after the
+    /// header (#344). A file that already has it comes back unchanged:
+    /// `crate::store` tests that once, for every store.
     #[test]
-    fn a_file_from_1_20_0_is_written_back_byte_for_byte() {
+    fn a_file_from_1_20_0_comes_back_with_only_its_format_added() {
         let dir = tempdir();
         let path = dir.join("todos.toml");
         std::fs::write(&path, WRITTEN_BY_1_20_0).unwrap();
@@ -1078,7 +1083,10 @@ created = "2026-10-07"
         store.dirty = true;
         store.save().unwrap();
 
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), WRITTEN_BY_1_20_0);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            crate::store::testing::with_format_added(WRITTEN_BY_1_20_0)
+        );
     }
 
     #[test]

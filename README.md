@@ -1415,6 +1415,8 @@ and the same key answers in every file-backed panel: notes, the watchlist, the
 clock zones and the agenda all show theirs.
 
 ```toml
+format = 1            # the version of this file's layout; see Compatibility
+
 [[task]]
 id = 1
 title = "Renew the domain"
@@ -1460,11 +1462,33 @@ silently ignored setting is a setting you think you have set. If mirador refuses
 your config, it names the key and the line.
 
 **Your data files.** `todos.toml`, your notes and `watchlist.toml` have not
-changed shape since `0.1.0`. All of them — plus `zones.toml` and `state.toml` —
-ignore keys they do not recognise, so a file written by a newer mirador still
-opens in an older one with the settings it understands intact. The one exception
-is `update-check.toml`, which is a cache: the worst a stale one costs is a single
-extra version check.
+changed shape since `0.1.0`. All of them — plus `zones.toml`, `state.toml` and,
+from 1.23.0, `update-check.toml` — ignore keys they do not recognise, so a file
+written by a newer mirador still opens in an older one with the settings it
+understands intact.
+
+**Every file says which format it is in.** From 1.23.0, each TOML file mirador
+writes starts with a top-level `format = 1`: the config template, the four lists
+above, `state.toml` and `update-check.toml`. It is the version of *that file's*
+layout, not of mirador, and each file counts on its own.
+
+- **A file without the line is format 1.** Every file written since `0.1.0` is.
+  An existing config is not edited to add it.
+- **Adding a setting does not change the number.** Unknown keys are ignored, as
+  above, or reported as an error in the config.
+- **The number goes up only when an older mirador would misread the file**,
+  which means a key renamed, removed, or given a new meaning.
+- **A file in a newer format than this mirador knows is refused, not guessed
+  at.** The message names the file and both numbers and says to update mirador.
+  If a guess was then saved back, it would lose whatever the newer version
+  wrote. The remembered preferences and the update cache are read as empty
+  instead, as a damaged one already is.
+- **Mirador never saves over a file in a newer format**, so whatever a newer
+  version wrote there is still there when you go back to it.
+
+Programs that read these files, such as [external panels](docs/plugin-protocol.md#reading-miradors-files),
+should do the same: treat the files as read-only, and refuse a `format` they do
+not know.
 
 **The external panel protocol.** From 1.6.0 the promise has a third part:
 protocol v1, as written in [docs/plugin-protocol.md](docs/plugin-protocol.md),

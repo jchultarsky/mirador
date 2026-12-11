@@ -202,25 +202,37 @@ impl UiState {
     /// refusing to start a dashboard over a remembered sort order would be a
     /// wildly disproportionate response. The config, which a person does edit,
     /// keeps its strict parsing precisely because that error *is* actionable.
+    ///
+    /// So is one in a newer [`format`](crate::store::check_format), for the
+    /// same reason; [`UiState::save`] then declines to write over it, so
+    /// going back to the newer mirador finds its preferences where it left
+    /// them.
     pub fn load(path: &Path) -> Self {
         let Ok(raw) = std::fs::read_to_string(path) else {
             return Self::default();
         };
+        if crate::store::check_format(&raw, path, FORMAT).is_err() {
+            return Self::default();
+        }
         toml::from_str(&raw).unwrap_or_default()
     }
 
-    /// Write atomically; see [`crate::store::write_atomic`].
+    /// Write atomically; see [`crate::store::write_versioned`].
     pub fn save(&self, path: &Path) -> Result<()> {
         let body = toml::to_string_pretty(self).context("serialising ui state")?;
-        let contents = format!(
+        crate::store::write_versioned(
+            path,
             "# mirador remembers preferences you changed from the keyboard here.\n\
              # Config seeds these; this file records where you moved since.\n\
-             # Safe to delete: everything falls back to your config.\n\n{body}"
-        );
-
-        crate::store::write_atomic(path, &contents)
+             # Safe to delete: everything falls back to your config.",
+            FORMAT,
+            &body,
+        )
     }
 }
+
+/// The [`format`](crate::store::check_format) of the state file.
+const FORMAT: u32 = 1;
 
 /// Where the state file lives, beside the tasks and notes.
 pub fn default_path(data_dir: &Path) -> PathBuf {
@@ -251,6 +263,40 @@ pub fn clear(path: &Path) -> Result<Option<PathBuf>> {
 mod tests {
     use super::*;
     use crate::store::testing::TempDir;
+
+    /// #344: a newer mirador's preferences are not applied by an older one,
+    /// which might misread them, and are not written over either, so going
+    /// back to the newer version finds them where it left them.
+    #[test]
+    fn a_newer_state_file_is_neither_read_nor_written_over() {
+        let dir = TempDir::new("state-newer");
+        let path = default_path(&dir);
+        let newer = "format = 2\ntodo_sort = \"due\"\n";
+        std::fs::write(&path, newer).unwrap();
+
+        assert_eq!(UiState::load(&path), UiState::default());
+        let ours = UiState {
+            todo_sort: Some("priority".into()),
+            ..UiState::default()
+        };
+        assert!(ours.save(&path).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), newer);
+    }
+
+    /// The format is written, and the file it is written in is read back.
+    #[test]
+    fn a_state_file_says_its_format_and_reads_back() {
+        let dir = TempDir::new("state-format");
+        let path = default_path(&dir);
+        let state = UiState {
+            todo_sort: Some("due".into()),
+            ..UiState::default()
+        };
+        state.save(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("\n\nformat = 1\n\n"), "{text}");
+        assert_eq!(UiState::load(&path), state);
+    }
 
     /// #153: resetting the config alone left this file in place, and it
     /// outranks the config — so the preferences were applied straight back
