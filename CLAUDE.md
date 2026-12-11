@@ -2449,9 +2449,32 @@ and had to be added back was the one that did not.
   paths went unexercised. Both have since been run on macOS against a real
   terminal under `tmux` and report sensible figures. Windows has since been run
   too — see the platform note below.
-- **`1.22.5` is released**, as a GitHub release with binaries for macOS
+- **`1.23.0` is released**, as a GitHub release with binaries for macOS
   arm64, macOS x86-64, Linux x86-64, Linux aarch64 and Windows x86-64,
-  and published on crates.io. It is a patch release cut on 2026-12-05
+  and published on crates.io. It is a minor release cut on 2026-12-11
+  carrying the file formats (#344, #345): a top-level `format = 1` in the
+  config template and in every file mirador writes, a refusal to read or
+  save over a file in a newer format, and the plugin protocol document's
+  section on reading mirador's files, as promised in discussion #343. Minor
+  rather than patch because the config gains a key. It also carries
+  `serde_json` 1.0.157 for RUSTSEC-2026-0649, -0650 and -0659, which turned
+  `supply chain` red on the PR and would have on `main`, and `serde`
+  1.0.230 in place of a yanked 1.0.229.
+
+  Step 0 was the merged `main` (`183c1c2`, byte-identical to the PR head)
+  as a release build under tmux at 120x40 with a fresh home: every panel
+  drew, all six files a first run writes said `format = 1`, a toggled
+  preference saved, and `q` quit. On the PR head before it: a format-2
+  watchlist or config stopped startup with the message and was left
+  untouched, `--migrate-config` refused a format-2 config, and a format-2
+  `state.toml` was ignored and kept byte for byte. A genuine 1.22.5, built
+  from its tag, opened the 1.23 data files and rejected the 1.23 config's
+  `format` line, as the CHANGELOG says. **`/usr/local/bin/mirador` on the
+  owner's Mac is a symlink to this checkout's `target/debug/mirador`**, so
+  it reports whatever version the working tree is: build an old release
+  from its tag into its own target directory to compare against one.
+
+- **`1.22.5`** was a patch release cut on 2026-12-05
   carrying three Dependabot updates and nothing a reader sees: `jiff`
   1.1.0 (#341), `sysinfo` 0.40.5 (#340), and `cargo-deny-action` 2.1.5
   in CI (#339). None needed code. `jiff` 1.1.0 is worth having for its
