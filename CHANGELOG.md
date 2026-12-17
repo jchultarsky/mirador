@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A host panel**, `host`: the machine's name, system, kernel, model,
+  processor, memory and uptime, in the manner of neofetch, with the system's
+  logo beside them where every fact still fits. `l` hides the logo, and the
+  choice is remembered; `[host].show_logo` sets it in the config. It is not in
+  the default layout, so press `w` to switch it on.
+
 ## [1.23.0] - 2026-12-11
 
 ### Added

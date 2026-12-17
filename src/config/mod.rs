@@ -41,8 +41,8 @@ pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
-    CpuConfig, DiskConfig, MemoryConfig, NetworkConfig, NewsConfig, NotesConfig, PomodoroConfig,
-    StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
+    CpuConfig, DiskConfig, HostConfig, MemoryConfig, NetworkConfig, NewsConfig, NotesConfig,
+    PomodoroConfig, StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -98,6 +98,7 @@ pub struct Config {
     pub network: NetworkConfig,
     pub battery: BatteryConfig,
     pub temperature: TemperatureConfig,
+    pub host: HostConfig,
     /// The shell's keys, where the reader has moved them. See [`crate::keymap`].
     pub keys: crate::keymap::KeysConfig,
     /// Arrange mode, whose only settings are its keys.
@@ -667,6 +668,9 @@ impl Config {
         if let Some(twelve) = state.clocks_twelve_hour {
             self.clocks.twelve_hour = twelve;
         }
+        if let Some(show) = state.host_show_logo {
+            self.host.show_logo = show;
+        }
         // Free text, so there is nothing to validate against here — the panel
         // that wrote it checked that the file could be read, and a file that
         // has since gone is the panel's "no agenda file" case rather than a
@@ -1233,6 +1237,11 @@ mod tests {
                 "the instrument row at 120 columns has no room for a sixth panel \
                  without costing `stocks` the change column, and a fifth row is \
                  a gesture the reader makes, not one shipped for everyone",
+            ),
+            (
+                "host",
+                "answers \"which machine is this?\", which only somebody with \
+                 mirador open on several is asking",
             ),
         ];
         let layout = Layout::default();

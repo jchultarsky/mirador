@@ -11,6 +11,7 @@ pub mod calendar;
 pub mod clocks;
 pub mod cpu;
 pub mod disk;
+pub mod host;
 pub mod memory;
 pub mod network;
 pub mod news;
@@ -45,6 +46,7 @@ pub const WIDGET_NAMES: &[&str] = &[
     "network",
     "battery",
     "temperature",
+    "host",
     "calculator",
 ];
 
@@ -151,6 +153,12 @@ pub const KEY_SCOPES: &[KeyScope] = &[
         keys_mut: |config| &mut config.temperature.keys,
         listing: |keys| temperature::keymap(keys).map(|map| map.listing()),
     },
+    KeyScope {
+        widget: "host",
+        keys: |config| &config.host.keys,
+        keys_mut: |config| &mut config.host.keys,
+        listing: |keys| host::keymap(keys).map(|map| map.listing()),
+    },
 ];
 
 /// Whether `name` refers to a widget mirador knows how to build.
@@ -209,6 +217,7 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
         "temperature" => Box::new(temperature::TemperaturePanel::new(
             config.temperature.clone(),
         )),
+        "host" => Box::new(host::HostPanel::new(&config.host)),
         "calculator" => Box::new(calculator::CalculatorPanel::new(config.calculator)),
         _ => {
             let Some(plugin) = config.plugin(name) else {
@@ -588,6 +597,7 @@ mod tests {
                     config.temperature.clone(),
                 )),
             ),
+            ("host", Box::new(host::HostPanel::canned(&config.host))),
             (
                 "calculator",
                 Box::new(calculator::CalculatorPanel::new(config.calculator)),

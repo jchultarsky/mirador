@@ -311,6 +311,7 @@ widget mirador has and which of them your layout places:
 │    ■ network                         │
 │    □ battery                         │
 │    □ temperature                     │
+│    □ host                            │
 │    ■ calculator                      │
 │                                      │
 │   written to your config on close    │
@@ -356,7 +357,7 @@ overwritten, so resetting twice still leaves the first one recoverable.
 
 ## The panels
 
-Seventeen widgets, each answering one question. Put the ones you want in the
+Eighteen widgets, each answering one question. Put the ones you want in the
 layout and drop the rest — a widget your layout leaves out is never built, and
 nothing will nag you about it.
 
@@ -899,6 +900,25 @@ Also **not in the default layout**, for a third reason: the instrument row
 has no room for a sixth panel at 120 columns without costing the watchlist
 its change column. Press `w` and switch it on.
 
+### Host
+
+Which machine is this? What neofetch prints, as a panel: the host's name, its
+system, kernel and architecture, model, processor and core count, and memory,
+with the uptime in the border. The system's logo is drawn beside them in the
+theme's own colour, for macOS, Linux, Windows, NetBSD and FreeBSD, and a
+terminal for anything else. It appears only where every fact still fits next
+to it, so a narrow panel loses the picture before it loses a value; `l` hides
+it for good.
+
+Only what the platform reports is shown, and as it reports it: a Mac's model
+is `Mac17,6`, since the name on the box is not something macOS says. A row
+with nothing to say is left out. There is nothing live here that another panel
+shows, and no IP address. The host name is there, though, which is worth
+remembering before you post a screenshot.
+
+Also **not in the default layout**: it is for people with mirador open on
+several machines. Press `w` and switch it on.
+
 ## Command line
 
 Every flag is optional; with none of them mirador opens the dashboard.
@@ -1007,6 +1027,7 @@ default, and the key map below shows them too:
 | `[memory.keys]` | `swap` |
 | `[disk.keys]` | `io` |
 | `[temperature.keys]` | `units` |
+| `[host.keys]` | `logo` |
 
 ```toml
 [todo.keys]
@@ -1211,6 +1232,7 @@ rather than failing quietly.
 | `network` | Receive and transmit rates as moving charts |
 | `battery` | Charge, which way it is going, and how long that gives you — laptops; not placed by default |
 | `temperature` | The hottest sensor with its history, and every sensor's now and peak — where the platform reports them; not placed by default |
+| `host` | The machine itself: name, system, kernel, model, processor, memory and uptime, beside the system's logo; not placed by default |
 
 ### External panels (optional)
 

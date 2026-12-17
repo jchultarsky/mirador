@@ -64,6 +64,9 @@ pub struct UiState {
     /// `h` in the clock panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub clocks_twelve_hour: Option<bool>,
+    /// `l` in the host panel.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host_show_logo: Option<bool>,
     /// `f` in the agenda panel.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub agenda_file: Option<String>,
@@ -128,6 +131,7 @@ impl UiState {
             todo_show_completed: Some(config.todo.show_completed),
             clocks_show_seconds: Some(config.clocks.show_seconds),
             clocks_twelve_hour: Some(config.clocks.twelve_hour),
+            host_show_logo: Some(config.host.show_logo),
             // Resolved the same way the panel resolves it, not read raw from
             // the config. The panel reports the *resolved* path, and a baseline
             // in different terms is not a baseline: with `[agenda].file`
@@ -187,6 +191,7 @@ impl UiState {
             todo_show_completed,
             clocks_show_seconds,
             clocks_twelve_hour,
+            host_show_logo,
             pomodoro_focus_minutes,
             pomodoro_short_break_minutes,
             pomodoro_long_break_minutes,
@@ -403,6 +408,7 @@ mod tests {
             todo_show_completed: Some(true),
             clocks_show_seconds: Some(false),
             clocks_twelve_hour: Some(true),
+            host_show_logo: Some(false),
             pomodoro_focus_minutes: Some(30),
             pomodoro_short_break_minutes: Some(7),
             pomodoro_long_break_minutes: Some(20),
