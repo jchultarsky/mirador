@@ -101,6 +101,15 @@ fn agent_for(user_agent: Option<&'static str>, family: IpFamily) -> ureq::Agent 
     if let Some((_, agent)) = agents.iter().find(|(held, _)| *held == key) {
         return agent.clone();
     }
+    // `ureq` is built without a TLS crypto provider (see Cargo.toml) and panics
+    // on the first https request if there is none, so it is installed here,
+    // where every agent is built. Refused when one is already installed, which
+    // is every call after the first, and that is fine.
+    //
+    // rustls 0.23.48 deprecated `ring` for one reason, that it has no
+    // post-quantum key exchange. Not `expect`: older versions do not warn.
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let mut config = ureq::Agent::config_builder().ip_family(family);
     if let Some(ua) = user_agent {
         config = config.user_agent(ua);
@@ -265,6 +274,17 @@ mod tests {
             held(),
             2,
             "a family pinned for the fallback is its own agent"
+        );
+    }
+
+    /// Without a provider `ureq` panics on the first https request, on a fetch
+    /// thread, and no test makes one — so the provider is checked instead.
+    #[test]
+    fn an_agent_is_never_built_without_a_tls_provider() {
+        agent_for(Some("mirador-test/tls-provider"), IpFamily::Any);
+        assert!(
+            rustls::crypto::CryptoProvider::get_default().is_some(),
+            "no TLS provider is installed, so every https fetch would panic"
         );
     }
 
