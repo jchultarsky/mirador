@@ -37,7 +37,7 @@ body:
     attributes:
       label: mirador version
       description: Output of `mirador --version`.
-      placeholder: mirador 0.1.0
+      placeholder: mirador 1.24.0
     validations:
       required: true
 
@@ -48,6 +48,8 @@ body:
       options:
         - macOS
         - Linux
+        - Windows
+        - NetBSD
         - Other
     validations:
       required: true

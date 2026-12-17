@@ -7,8 +7,8 @@
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows%20%7C%20NetBSD-lightgrey.svg)](#install)
 
 An opinionated personal dashboard for your terminal: world clocks, a calendar,
-weather, a real task list, notes, a market watchlist, and live CPU and network
-charts, laid out how you want them.
+weather, a real task list, notes, a market watchlist, and live CPU, memory and
+network charts, laid out how you want them.
 
 It is built for one job — to sit in a terminal tab you leave open all day and
 glance at. That single constraint drives every decision below: nothing blinks,
@@ -216,8 +216,8 @@ welcome. Windows on ARM is deliberately absent: `ring`, reached through
 mirador
 ```
 
-On first run it writes a commented config file, lays out every panel, and seeds
-the task list and notes with a few examples so nothing starts blank. The
+On first run it writes a commented config file, lays out fourteen of the
+eighteen panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
 examples are ordinary entries — they explain the keys and then you delete them
 with `d`. They are seeded only when there is no file yet, so once you clear
 them they stay cleared.
@@ -238,6 +238,7 @@ Some settings you change with a keystroke are remembered across restarts:
 | Setting | Key | Panel |
 | --- | --- | --- |
 | Weather units | `u` | Weather |
+| Temperature units | `u` | Temperature |
 | Task sort order | `s` | Tasks |
 | Whether completed tasks show | `c` | Tasks |
 | Seconds on the clock | `s` | Clock |
@@ -248,6 +249,8 @@ Some settings you change with a keystroke are remembered across restarts:
 | World clock order | `Shift+↑`/`↓` | Clock |
 | Weather location | `L` | Weather |
 | Agenda file | `f` | Agenda |
+| The system logo | `l` | Host |
+| Theme | `t` | — |
 | Which panels are shown | `w` | — |
 | Where the panels are | `m` | — |
 | Panel sizes | `Ctrl+←→↑↓` | — |
@@ -1356,7 +1359,7 @@ Four are mirador's own:
 | `ansi` | The sixteen ANSI colours and nothing else, so it follows whatever palette your terminal already uses and works with no true-colour support |
 
 Fifteen more are ports of palettes you may already be running in your editor,
-terminal or multiplexer, so mirador can match the rest of your screen — seven
+terminal or multiplexer, so mirador can match the rest of your screen — ten
 dark, five light:
 
 | Theme | Palette |
@@ -1536,7 +1539,7 @@ language-independent extension can instead implement the
 
 ## Acknowledgements
 
-mirador is a thin layer over other people's hard work. Eleven direct
+mirador is a thin layer over other people's hard work. It has few direct
 dependencies, every one of them maintained by someone who did not have to.
 
 **[ratatui](https://ratatui.rs)** deserves top billing. Every frame here is
@@ -1555,12 +1558,14 @@ is what makes the same binary work on macOS, Linux and Windows terminals.
 | [ratatui](https://ratatui.rs) | Every widget, layout and redraw |
 | [quick-xml](https://github.com/tafia/quick-xml) | Reading RSS 2.0 well enough for a headline |
 | [jiff](https://github.com/BurntSushi/jiff) | Dates, IANA timezones, the "2 days late" arithmetic |
-| [sysinfo](https://github.com/GuillaumeGomez/sysinfo) | CPU and network counters, per platform |
-| [ureq](https://github.com/algesten/ureq) | Blocking HTTP for weather and quotes |
+| [sysinfo](https://github.com/GuillaumeGomez/sysinfo) | CPU, memory, disk, network, temperature and host readings, per platform |
+| [starship-battery](https://github.com/starship/rust-battery) | The battery, on every platform the panel supports |
+| [ureq](https://github.com/algesten/ureq) | Blocking HTTP for weather, quotes and news, over [rustls](https://github.com/rustls/rustls) |
 | [serde](https://serde.rs) + [toml](https://github.com/toml-rs/toml) + [serde_json](https://github.com/serde-rs/json) | Config, tasks and notes as hand-editable TOML; JSON from the APIs |
 | [anyhow](https://github.com/dtolnay/anyhow) | Error context that survives to the message a user reads |
 | [dirs](https://github.com/dirs-dev/dirs-rs) | Finding the right config and data directory per platform |
 | [unicode-width](https://github.com/unicode-rs/unicode-width) | Measuring text in display cells, without which every table misaligns |
+| [unicode-segmentation](https://github.com/unicode-rs/unicode-segmentation) | Finding where one character a reader sees ends and the next begins |
 
 `unicode-width` is worth singling out: measuring `chars()` instead of display
 cells is a bug this project shipped once, and one emoji is enough to slide

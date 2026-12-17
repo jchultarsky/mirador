@@ -13,3 +13,7 @@
 
 # Local scratch config used during development
 /mirador.local.toml
+
+# Personal Claude Code settings and worktrees
+/.claude/settings.local.json*
+/.claude/worktrees/

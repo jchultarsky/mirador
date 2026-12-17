@@ -14,8 +14,8 @@ body:
     attributes:
       label: What problem are you trying to solve?
       placeholder: >
-        I keep a separate window open just to watch disk usage, which defeats
-        the point of having a dashboard.
+        I keep a separate window open just to watch the tide times, which
+        defeats the point of having a dashboard.
     validations:
       required: true
 
@@ -24,8 +24,8 @@ body:
     attributes:
       label: What would you like mirador to do?
       placeholder: >
-        A `disk` widget showing used and free space per mount, with a bar per
-        filesystem.
+        A `tides` widget showing the next high and low water for a place I
+        choose.
     validations:
       required: true
 

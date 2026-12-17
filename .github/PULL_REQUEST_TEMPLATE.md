@@ -15,8 +15,9 @@
 ## Checklist
 
 - [ ] `cargo fmt --all -- --check` passes
-- [ ] `cargo clippy --all-targets -- -D warnings` passes
-- [ ] `cargo test --all-targets` passes
+- [ ] `cargo clippy --locked --all-targets -- -D warnings` passes
+- [ ] `cargo test --locked --all-targets` passes
+- [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps --document-private-items` passes
 - [ ] New behaviour has tests, or there is a note below explaining why not
 - [ ] `CHANGELOG.md` updated under `Unreleased` for any user-visible change
 - [ ] Documentation updated: README, and `assets/default_config.toml` for any
