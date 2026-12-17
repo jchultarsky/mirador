@@ -244,13 +244,16 @@ Maintainers only:
 3. `cargo publish --dry-run` to check the packaged crate.
 4. **Open a pull request for the bump and merge it.** `main` is protected, so
    the version commit arrives as a squash.
-5. **Tag the squashed commit on `main`**, not your local one. Tagging before the
-   merge appears to work — the tag pushes, the release workflow runs, the
-   artifacts are right — and then the squash orphans the commit underneath it,
-   so `git describe` on `main` cannot see the release.
-6. `cargo publish`. The release workflow builds and uploads the GitHub release
-   artifacts; it does **not** publish the crate. That step is manual and comes
-   after the tag.
+5. Run the merged build in a real terminal, from a fresh home directory.
+6. **Dispatch the "Cut release" workflow on `main`.** It tags the squashed
+   commit with the version in `Cargo.toml`, and the tag starts the release
+   workflow, which builds and uploads the GitHub release. Never tag a local
+   commit: the squash orphans it, and `git describe` on `main` cannot see the
+   release.
+7. Check an artifact with `gh attestation verify`.
+8. **Dispatch the "Publish to crates.io" workflow with the new tag.** The
+   release workflow does not publish the crate; that step is separate on
+   purpose.
 
 ## Code of conduct
 
