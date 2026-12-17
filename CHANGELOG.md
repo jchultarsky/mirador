@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.24.0] - 2026-12-16
+
 ### Added
 
 - **A host panel**, `host`: the machine's name, system, kernel, model,
@@ -2944,7 +2946,8 @@ in an earlier version — they are kept because the reasoning is worth having.
 - Task rows no longer shift horizontally when a task has no due date.
 - Key hints are no longer duplicated between the panel body and its frame.
 
-[Unreleased]: https://github.com/jchultarsky/mirador/compare/v1.23.0...HEAD
+[Unreleased]: https://github.com/jchultarsky/mirador/compare/v1.24.0...HEAD
+[1.24.0]: https://github.com/jchultarsky/mirador/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/jchultarsky/mirador/compare/v1.22.5...v1.23.0
 [1.22.5]: https://github.com/jchultarsky/mirador/compare/v1.22.4...v1.22.5
 [1.22.4]: https://github.com/jchultarsky/mirador/compare/v1.22.3...v1.22.4
