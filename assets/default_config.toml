@@ -61,7 +61,7 @@ check_for_updates = false
 #
 # Available widgets: clocks, weather, todo, notes, stocks, calendar, agenda,
 # pomodoro, watchlog, news, cpu, memory, disk, network, battery, temperature,
-# calculator — plus the id of any external panel declared under "External
+# host, calculator — plus the id of any external panel declared under "External
 # panels" below
 # ---------------------------------------------------------------------------
 [layout]
@@ -673,6 +673,21 @@ alert_above_c = 95            # the status bar says so above this; 0 disables
 # The panel's own keys, written as under [keys] at the end of this file.
 [temperature.keys]
 # units = "u"
+
+# ---------------------------------------------------------------------------
+# Host
+#
+# The machine this is running on: its name, system, kernel, model, processor
+# and memory, with how long it has been up in the border. Not in the default
+# layout; `w` switches it on. The system's logo is drawn beside the facts
+# where all of them still fit, and `l` hides it.
+# ---------------------------------------------------------------------------
+[host]
+show_logo = true
+
+# The panel's own keys, written as under [keys] at the end of this file.
+[host.keys]
+# logo = "l"
 
 # ---------------------------------------------------------------------------
 # Network

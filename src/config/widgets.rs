@@ -546,6 +546,27 @@ impl TemperatureConfig {
     pub const UNITS: [&'static str; 2] = ["celsius", "fahrenheit"];
 }
 
+/// Host panel settings.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HostConfig {
+    /// Draw the system's logo where there is room beside every fact. `l`
+    /// toggles it.
+    pub show_logo: bool,
+    /// The panel's keys, where the reader has moved them. See
+    /// [`crate::keymap::PanelKeymap`].
+    pub keys: crate::keymap::KeysConfig,
+}
+
+impl Default for HostConfig {
+    fn default() -> Self {
+        Self {
+            show_logo: true,
+            keys: crate::keymap::KeysConfig::default(),
+        }
+    }
+}
+
 /// Disk panel settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

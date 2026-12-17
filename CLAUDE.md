@@ -222,7 +222,7 @@ docs.rs      the guard on *this file* — cited tests, version, paths, and that
              `repo_text` lists who takes it
 widgets/     clocks, weather, todo, notes, stocks, calendar, agenda,
              pomodoro, watchlog, news, cpu, memory, disk, network, battery,
-             temperature, calculator
+             temperature, host, calculator
 ```
 
 `Panel` has two input hooks. `handle_key` goes to the *focused* panel;
@@ -332,7 +332,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 574 of them, including the ones mirador
+    trip through `toml` discards all 584 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.
@@ -668,6 +668,24 @@ carries a trickle of background writes, hundreds of kilobytes a second on
 an idle MacBook, and scaled to its own peak that trickle filled the graph
 with noise — the shimmer the visual system forbids. The network panel does
 not need the floor because an idle interface is genuinely idle.
+
+**The host panel was asked for by name on 2026-12-16**: neofetch, as a panel.
+It is the fourth widget on the excused list, and it answers none of the four
+questions, only "which machine is this?" for somebody with mirador open on
+several. Four things to keep. **What it leaves out is the design**: nothing
+live another panel shows, no package count, GPU or desktop (a code path per
+platform, or a process to spawn), no shell or terminal (a guess under tmux),
+and no IP address, because these are the panels people post screenshots of.
+`libmacchina` was looked at and refused: no release since February 2025, and
+SQLite, X11, Wayland and WMI behind facts `sysinfo` already has. **The logo
+goes before a fact does**: it is drawn only where every row fits beside it
+in full, and it stays the label colour when focused, since brass flooded the
+panel in the mock-up the owner chose from. **`long_os_version` is used on
+macOS and Windows only**: on Linux it is `Linux (Debian 13)` and on the BSDs
+the kernel's whole build line. And **`l` is remembered in `state.toml`**,
+unlike the disk and memory toggles, because a logo somebody dislikes is one
+they dislike tomorrow. Only macOS's readings have been seen on a real
+machine; the rest come from reading `sysinfo`'s source.
 
 **The filter governs what mirador *ships*, which after discussion #191 is
 narrower than it used to be.** If external panels happen, "does this answer one
