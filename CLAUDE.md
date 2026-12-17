@@ -2467,9 +2467,24 @@ and had to be added back was the one that did not.
   paths went unexercised. Both have since been run on macOS against a real
   terminal under `tmux` and report sensible figures. Windows has since been run
   too — see the platform note below.
-- **`1.23.0` is released**, as a GitHub release with binaries for macOS
+- **`1.24.0` is released**, as a GitHub release with binaries for macOS
   arm64, macOS x86-64, Linux x86-64, Linux aarch64 and Windows x86-64,
-  and published on crates.io. It is a minor release cut on 2026-12-11
+  and published on crates.io. It is a minor release cut on 2026-12-16
+  carrying the host panel (#351), the eighteenth widget and the fourth on
+  the excused list. It also carries `ureq` 3.6.0 (#350), `jiff` 1.1.1
+  (#347) and `unicode-segmentation` 1.14.0 (#349). Only `ureq` needed code:
+  3.6 moved its default TLS provider from `ring` to `aws-lc-rs`, a larger C
+  library, so mirador names `ring` itself and installs it in `fetch.rs`.
+  `rustls` has deprecated its `ring` provider, so a move to `aws-lc-rs` is
+  expected one day, with a NetBSD build tried first.
+
+  Step 0 was the merged `main` (`850ae74`) as a release build under tmux at
+  120x40 with a fresh home: every panel drew, weather, markets and news
+  loaded, `w` added the host panel and wrote it to the config, and `q`
+  quit. The host panel had not been looked at on Linux, Windows or a BSD
+  when this shipped.
+
+- **`1.23.0`** was a minor release cut on 2026-12-11
   carrying the file formats (#344, #345): a top-level `format = 1` in the
   config template and in every file mirador writes, a refusal to read or
   save over a file in a newer format, and the plugin protocol document's
