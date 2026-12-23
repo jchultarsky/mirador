@@ -534,8 +534,9 @@ has checked it on macOS and Windows; Linux and the BSDs are unseen.
 - No status-bar alert: a weekly limit at 96% would light it for days. Running
   out and coming back go in the watch log.
 - Codex was run on macOS against 0.180.0-alpha.5.1, the copy inside the ChatGPT
-  app, on a Plus plan. That copy is not on `PATH`, so the panel leaves Codex out
-  until `codex_program` names it. An npm or Homebrew Codex has not been tried.
+  app, on a Plus plan. That copy is not on `PATH`, so `CODEX_IN_CHATGPT` is tried
+  after it, and never when `codex_program` names another. An npm or Homebrew
+  Codex has not been tried.
 - Cursor had nothing for individuals to ask, and polling Antigravity's command
   was reported as unsupported on personal plans, so both are left to `commands`.
 

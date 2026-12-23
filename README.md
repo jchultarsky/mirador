@@ -957,17 +957,12 @@ is already signed in, and never reads a password, token or cookie:
 | `codex` | `codex app-server`, and its rate limit request | Codex signed in with a ChatGPT plan |
 
 One you do not have is left out. If yours is somewhere other than your `PATH`,
-name it with `claude_program` or `codex_program`. The ChatGPT app for macOS
-carries its own Codex, already signed in:
+name it with `claude_program` or `codex_program`. On macOS, the Codex inside
+the ChatGPT app is used when there is none on your `PATH`.
 
-```toml
-[limits]
-codex_program = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex"
-```
-
-Only plan limits are shown, not API spending.
-Anthropic marks the report `claude` reads as experimental, so a Claude Code
-update can change it; the panel says so if that happens.
+Only plan limits are shown, not API spending. Anthropic marks the report
+`claude` reads as experimental, so a Claude Code update can change it; the
+panel says so if that happens.
 
 For anything else, name a command that prints its limits as JSON:
 

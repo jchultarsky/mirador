@@ -244,8 +244,34 @@ fn parse_claude(line: &str) -> Option<Result<Vec<Limit>, Failure>> {
 // Codex
 // ---------------------------------------------------------------------------
 
+/// The Codex that the `ChatGPT` app for macOS carries, which it does not put
+/// on the `PATH`. `OpenAI` does not document the location; if it moves, Codex
+/// is missing again and nothing worse.
+const CODEX_IN_CHATGPT: &str = "/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex";
+
+/// The programs to try for Codex, in order. A program the config names is the
+/// only one tried.
+fn codex_programs(program: &str) -> Vec<&str> {
+    if program == "codex" && cfg!(target_os = "macos") {
+        vec![program, CODEX_IN_CHATGPT]
+    } else {
+        vec![program]
+    }
+}
+
+/// Start the first of these that is installed.
+fn start_codex<'a>(programs: &[&str], stop: &'a AtomicBool) -> Result<Process<'a>, Failure> {
+    for program in programs {
+        match Process::start(program, &["app-server"], true, stop) {
+            Err(Failure::Missing) => {}
+            started => return started,
+        }
+    }
+    Err(Failure::Missing)
+}
+
 fn read_codex(program: &str, stop: &AtomicBool) -> Result<Vec<Limit>, Failure> {
-    let mut process = Process::start(program, &["app-server"], true, stop)?;
+    let mut process = start_codex(&codex_programs(program), stop)?;
     process.send(&serde_json::json!({
         "method": "initialize",
         "id": 0,
@@ -668,6 +694,15 @@ mod tests {
         assert_eq!(parse_claude(none), Some(Ok(Vec::new())));
     }
 
+    /// Somebody who named a program did not ask for another one.
+    #[test]
+    fn a_codex_the_config_names_is_the_only_one_tried() {
+        assert_eq!(codex_programs("/opt/codex"), ["/opt/codex"]);
+        let default = codex_programs("codex");
+        assert_eq!(default[0], "codex", "the PATH comes first");
+        assert_eq!(default.len() == 2, cfg!(target_os = "macos"));
+    }
+
     /// The example in `OpenAI`'s own documentation, with the plan's bucket
     /// listed after another to prove it is put first.
     #[test]
@@ -863,6 +898,20 @@ read -r rest"#,
             let stop = AtomicBool::new(false);
             let limits = Source::Codex { program }.read(&stop).unwrap();
             assert_eq!(limits[0].used, Some(25));
+        }
+
+        #[test]
+        fn codex_is_looked_for_in_each_place_until_one_has_it() {
+            let dir = TempDir::new("codex-second");
+            let second = script(&dir, "echo second");
+            let stop = AtomicBool::new(false);
+            let missing = "/nonexistent/mirador/codex";
+            let mut process = start_codex(&[missing, &second], &stop).ok().unwrap();
+            assert_eq!(process.line().unwrap().as_deref(), Some("second\n"));
+            assert_eq!(
+                start_codex(&[missing, missing], &stop).err(),
+                Some(Failure::Missing)
+            );
         }
 
         #[test]

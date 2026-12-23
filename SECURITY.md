@@ -88,7 +88,8 @@ which is how Windows runs scripts; Rust escapes its arguments for that.
   refuses to hand one to `cmd` or PowerShell, which would read the link as a
   command line.
 - The AI limits panel, only while it is in your layout: `claude` and `codex` if
-  they are installed, and each entry in `[limits].commands`. mirador reads what
+  they are installed (on macOS, `codex` can be the ChatGPT app's own copy), and
+  each entry in `[limits].commands`. mirador reads what
   they print and no credentials. Each is stopped after 30 seconds, and at most
   1 MiB of its output is read.
 - Each `[[plugins]]` entry: an external panel running as its own process and
