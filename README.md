@@ -67,6 +67,9 @@ Those three fetch the data their panels exist to show, which is not the same as
 phoning home: nothing is sent about you, and switching a panel off with `w`
 stops its requests entirely.
 
+The optional [AI limits](#ai-limits) panel makes no request of its own. It runs
+the AI tools you already have, and they ask their own services.
+
 ## How this was built
 
 **mirador is written with heavy AI assistance.** The implementation, the tests
@@ -217,7 +220,7 @@ mirador
 ```
 
 On first run it writes a commented config file, lays out fourteen of the
-eighteen panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
+nineteen panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
 examples are ordinary entries — they explain the keys and then you delete them
 with `d`. They are seeded only when there is no file yet, so once you clear
 them they stay cleared.
@@ -315,6 +318,7 @@ widget mirador has and which of them your layout places:
 │    □ battery                         │
 │    □ temperature                     │
 │    □ host                            │
+│    □ limits                          │
 │    ■ calculator                      │
 │                                      │
 │   written to your config on close    │
@@ -360,7 +364,7 @@ overwritten, so resetting twice still leaves the first one recoverable.
 
 ## The panels
 
-Eighteen widgets, each answering one question. Put the ones you want in the
+Nineteen widgets, each answering one question. Put the ones you want in the
 layout and drop the rest — a widget your layout leaves out is never built, and
 nothing will nag you about it.
 
@@ -922,6 +926,65 @@ remembering before you post a screenshot.
 Also **not in the default layout**: it is for people with mirador open on
 several machines. Press `w` and switch it on.
 
+### AI limits
+
+How close am I to my AI plans' limits, and will I last until they reset?
+
+```
+╭┤AI limits├─────────────────────────────────────────╮
+│ LIMIT            USED            TIME GONE  RESETS │
+│ CLAUDE                                             │
+│ 5 hours            4% ■■■■■■■■■■       35%  3h 13m │
+│ Week              52% ■■■■■■■■■■       89% 18h 13m │
+│ Week, Fable       81% ■■■■■■■■■■       89% 18h 13m │
+│                                                    │
+│ CODEX                                              │
+│ 5 hours           35% ■■■■■■■■■■       59%   2h 0m │
+│ Week              22% ■■■■■■■■■■       39%   4d 4h │
+╰──────────────────── r refresh ─────────────────────╯
+```
+
+`TIME GONE` is what makes the percentage mean something: 81% used is trouble on
+a Monday, and with 89% of the week gone it is slightly under pace. The meter's
+filled part turns amber at 80% and red at 95%.
+
+**mirador does not sign in here either.** It asks a tool on your machine that
+is already signed in, and never reads a password, token or cookie:
+
+| Source | What mirador runs | What it needs |
+| --- | --- | --- |
+| `claude` | Claude Code's own `/usage` report, which uses no tokens | A Claude subscription |
+| `codex` | `codex app-server`, and its rate limit request | Codex signed in with a ChatGPT plan |
+
+One you do not have is left out. Only plan limits are shown, not API spending.
+Anthropic marks the report `claude` reads as experimental, so a Claude Code
+update can change it; the panel says so if that happens.
+
+For anything else, name a command that prints its limits as JSON:
+
+```toml
+[limits]
+commands = [{ name = "Copilot", command = ["my-copilot-limits"] }]
+```
+
+```json
+{"limits": [{"name": "Month", "used_percent": 42,
+             "resets_at": "2027-01-01T00:00:00Z", "window_minutes": 44640}]}
+```
+
+Only `name` is required. `resets_at` can also be Unix seconds, and
+`window_minutes` is what `TIME GONE` is worked out from. Print
+`{"error": "signed out"}` to show a message instead. The command runs with your
+permissions, and whether a vendor allows its limits to be polled is worth
+checking first.
+
+Limits are read every five minutes, or when you press `r`. A source that stops
+answering keeps its last figures, greyed and dated. A limit running out, or
+coming back, is recorded in the watch log.
+
+Also **not in the default layout**: switching it on with `w` is what lets
+mirador run those programs.
+
 ## Command line
 
 Every flag is optional; with none of them mirador opens the dashboard.
@@ -1031,6 +1094,7 @@ default, and the key map below shows them too:
 | `[disk.keys]` | `io` |
 | `[temperature.keys]` | `units` |
 | `[host.keys]` | `logo` |
+| `[limits.keys]` | `refresh` |
 
 ```toml
 [todo.keys]
@@ -1236,6 +1300,7 @@ rather than failing quietly.
 | `battery` | Charge, which way it is going, and how long that gives you — laptops; not placed by default |
 | `temperature` | The hottest sensor with its history, and every sensor's now and peak — where the platform reports them; not placed by default |
 | `host` | The machine itself: name, system, kernel, model, processor, memory and uptime, beside the system's logo; not placed by default |
+| `limits` | How much of your AI plans' limits is used, how much of their time has gone, and when they reset; not placed by default |
 
 ### External panels (optional)
 

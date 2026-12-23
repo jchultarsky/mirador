@@ -169,6 +169,8 @@ update.rs    the opt-in update check — off unless the config turns it on
 upgrade.rs   `--update`: hands an installer copy to `mirador-update` and a
              crates.io copy back to Cargo, and refuses anything it does not own
 watch.rs     the watch log's events and the rule that decides what is one
+limits.rs    AI plan limits: asks Claude Code, Codex or a named command, each
+             already signed in, bounded in time and output
 feed.rs      enough RSS for a headline; quick-xml, unlike ical.rs — see below
 task.rs      task model + TOML store
 note.rs      note model + TOML store
@@ -197,7 +199,7 @@ docs.rs      the guard on *this file* — cited tests, version, paths, and that
              `repo_text` lists who takes it
 widgets/     clocks, weather, todo, notes, stocks, calendar, agenda,
              pomodoro, watchlog, news, cpu, memory, disk, network, battery,
-             temperature, host, calculator
+             temperature, host, limits, calculator
 ```
 
 `Panel` has two input hooks. `handle_key` goes to the *focused* panel;
@@ -302,7 +304,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 584 of them, including the ones mirador
+    trip through `toml` discards all 620 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.
@@ -453,20 +455,21 @@ filter governs what mirador *ships*, not what a reader may add as an external
 panel. The two rules do not always agree: an audiobook client is welcome as a
 plugin and would never be a widget here; a terminal is refused in both places.
 
-**Five panels are here for a stated reason rather than by the filter.**
+**Six panels are here for a stated reason rather than by the filter.**
 
 - **Pomodoro:** the owner asked for it. It is the one panel where a nagging
   design would do real damage, so the chime defaults off and a paused timer
   greys out instead of blinking.
 - **Calculator:** suggested by a reader, endorsed by the owner. It is about
   *reaching* rather than reading; the alternative is `bc` in another shell.
-- **Battery, temperature and host:** asked for by name; see below.
+- **Battery, temperature, host and AI limits:** asked for by name; see below.
 
-**Four widgets are not in the default layout**, each excused by name with a
+**Five widgets are not in the default layout**, each excused by name with a
 reason in `the_default_layout_places_every_widget`: `battery` (a desktop would
 open on `No battery`), `temperature` (many platforms report nothing), `disk`
-(no room for a sixth panel in the instrument row at 120 columns) and `host`
-(useful only with mirador open on several machines).
+(no room for a sixth panel in the instrument row at 120 columns), `host`
+(useful only with mirador open on several machines) and `limits` (it runs the
+reader's own AI tools, and placing it is the permission).
 
 **Block numerals are for one continuously changing value glanced at across a
 room, and nothing else.** The clock and the pomodoro qualify. The calculator
@@ -514,6 +517,26 @@ unmaintained and heavy. The logo goes before a fact does, and stays the label
 colour when focused. `long_os_version` is used on macOS and Windows only; on
 Linux and the BSDs it is noise. `l` is remembered in `state.toml`. The owner
 has checked it on macOS and Windows; Linux and the BSDs are unseen.
+
+**AI limits** (`limits`).
+
+- **mirador asks a program that is already signed in, and never touches a
+  token.** Anthropic's terms bar other developers from collecting Claude.ai
+  credentials, and the panel needs no credential store this way. Nothing found
+  says whether reading `/usage` like this is approved, so do not claim it is.
+- Claude's status line was refused as the source although it is better
+  documented: it has no weekly limit for a single model, which was the owner's
+  tightest one the day this was designed.
+- `usage_report` is documented as experimental. Every field is optional and a
+  report that no longer reads says so in the panel.
+- **Time gone is the point.** 81% used means nothing until you know how much of
+  the week is left.
+- No status-bar alert: a weekly limit at 96% would light it for days. Running
+  out and coming back go in the watch log.
+- Codex is written from OpenAI's documentation and tested against a script. It
+  has not been run against a real Codex.
+- Cursor had nothing for individuals to ask, and polling Antigravity's command
+  was reported as unsupported on personal plans, so both are left to `commands`.
 
 **Memory** is `cpu` with a different sample and *the same gradient*, on
 purpose: a `memory_gradient` key would be a line in every theme for a

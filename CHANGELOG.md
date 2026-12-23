@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **An AI limits panel**, `limits`: how much of your AI plans' limits you have
+  used, how much of each limit's time has gone, and when it resets. It asks
+  Claude Code and Codex, whichever you have, through their own command-line
+  tools, so mirador never handles a login. `[limits].commands` names any other
+  program that prints its limits as JSON. It is not in the default layout, so
+  press `w` to switch it on.
+
 ## [1.24.0] - 2026-12-16
 
 ### Added
