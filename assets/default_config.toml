@@ -61,8 +61,8 @@ check_for_updates = false
 #
 # Available widgets: clocks, weather, todo, notes, stocks, calendar, agenda,
 # pomodoro, watchlog, news, cpu, memory, disk, network, battery, temperature,
-# host, calculator — plus the id of any external panel declared under "External
-# panels" below
+# host, limits, calculator — plus the id of any external panel declared under
+# "External panels" below
 # ---------------------------------------------------------------------------
 [layout]
 rows = [
@@ -114,8 +114,8 @@ rows = [
 #
 # mirador can host a program you name as one dashboard tile. Nothing is ever
 # scanned or discovered: a plugin runs only when it is both declared here and
-# placed in [layout] by its id, and with neither, mirador starts no child
-# process at all. The tile is labelled EXTERNAL, because a plugin is somebody
+# placed in [layout] by its id, and with neither, mirador starts no plugin
+# at all. The tile is labelled EXTERNAL, because a plugin is somebody
 # else's program running with your permissions — it can do what mirador
 # promises never to do itself, like talk to a server of its own choosing.
 #
@@ -688,6 +688,52 @@ show_logo = true
 # The panel's own keys, written as under [keys] at the end of this file.
 [host.keys]
 # logo = "l"
+
+# ---------------------------------------------------------------------------
+# AI limits
+#
+# How much of your AI plans' limits you have used, how much of each limit's
+# time has gone, and when it resets. Not in the default layout; `w` switches it
+# on, and until you do, none of the programs below is run.
+#
+# mirador signs in to nothing for this. It asks a program that is already
+# signed in, and reads no password, token or cookie:
+#
+#   claude   runs Claude Code's own /usage report, which uses no tokens. Needs
+#            a Claude subscription.
+#   codex    asks `codex app-server`. Needs Codex signed in with a ChatGPT plan.
+#
+# One that is not installed is left out of the panel.
+# ---------------------------------------------------------------------------
+[limits]
+sources            = ["claude", "codex"]
+refresh_minutes    = 5      # also the floor; the vendors limit how often
+                            # this can be asked
+warn_above_pct     = 80     # amber at or above this; 0 disables
+critical_above_pct = 95     # red at or above this; 0 disables
+
+# Where the programs are, if not on your PATH. On Windows, a Codex installed
+# with npm is "codex.cmd".
+# claude_program = "claude"
+# codex_program  = "codex"
+
+# Anything else that can report a limit. Name a command, and mirador runs it
+# directly, never through a shell, and shows what it prints:
+#
+#   commands = [{ name = "Copilot", command = ["my-copilot-limits"] }]
+#
+# It must print one JSON object. Only `name` is required; `resets_at` can also
+# be Unix seconds:
+#
+#   {"limits": [{"name": "Month", "used_percent": 42,
+#                "resets_at": "2027-01-01T00:00:00Z", "window_minutes": 44640}]}
+#
+# or {"error": "why not"}.
+# commands = []
+
+# The panel's own keys, written as under [keys] at the end of this file.
+[limits.keys]
+# refresh = "r"
 
 # ---------------------------------------------------------------------------
 # Network

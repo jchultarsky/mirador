@@ -567,6 +567,56 @@ impl Default for HostConfig {
     }
 }
 
+/// A program that prints limits for the AI limits panel.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct LimitsCommand {
+    /// Shown above its limits.
+    pub name: String,
+    /// The program and its arguments, run directly rather than through a
+    /// shell. What it must print is in [`crate::limits`].
+    pub command: Vec<String>,
+}
+
+/// AI limits panel settings.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LimitsConfig {
+    /// Built-in sources to ask, in order. One whose program is not installed
+    /// is left out of the panel.
+    pub sources: Vec<String>,
+    /// What to run for Claude Code, for a copy that is not on the `PATH`.
+    pub claude_program: String,
+    /// What to run for Codex: `codex.cmd` where npm installed it on Windows.
+    pub codex_program: String,
+    /// Other programs to ask, shown after the built-in ones.
+    pub commands: Vec<LimitsCommand>,
+    /// Minutes between readings. Five is the floor as well as the default.
+    pub refresh_minutes: u64,
+    /// At or above this percentage used, a limit turns amber. Zero disables.
+    pub warn_above_pct: u16,
+    /// At or above this percentage used, a limit turns red. Zero disables.
+    pub critical_above_pct: u16,
+    /// The panel's keys, where the reader has moved them. See
+    /// [`crate::keymap::PanelKeymap`].
+    pub keys: crate::keymap::KeysConfig,
+}
+
+impl Default for LimitsConfig {
+    fn default() -> Self {
+        Self {
+            sources: crate::limits::Source::NAMES.map(String::from).into(),
+            claude_program: "claude".into(),
+            codex_program: "codex".into(),
+            commands: Vec::new(),
+            refresh_minutes: 5,
+            warn_above_pct: 80,
+            critical_above_pct: 95,
+            keys: crate::keymap::KeysConfig::default(),
+        }
+    }
+}
+
 /// Disk panel settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

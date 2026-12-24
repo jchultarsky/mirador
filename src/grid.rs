@@ -1625,6 +1625,7 @@ mod tests {
         ("clocks", crate::widgets::clocks::COLUMNS),
         ("clocks", crate::widgets::clocks::COLUMNS_MERIDIEM),
         ("keymap_dialog", crate::keymap_dialog::COLUMNS),
+        ("limits", crate::widgets::limits::COLUMNS),
         ("notes", crate::widgets::notes::COLUMNS),
         ("stocks", crate::widgets::stocks::COLUMNS),
         ("temperature", crate::widgets::temperature::COLUMNS),

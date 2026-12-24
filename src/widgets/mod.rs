@@ -12,6 +12,7 @@ pub mod clocks;
 pub mod cpu;
 pub mod disk;
 pub mod host;
+pub mod limits;
 pub mod memory;
 pub mod network;
 pub mod news;
@@ -47,6 +48,7 @@ pub const WIDGET_NAMES: &[&str] = &[
     "battery",
     "temperature",
     "host",
+    "limits",
     "calculator",
 ];
 
@@ -159,6 +161,12 @@ pub const KEY_SCOPES: &[KeyScope] = &[
         keys_mut: |config| &mut config.host.keys,
         listing: |keys| host::keymap(keys).map(|map| map.listing()),
     },
+    KeyScope {
+        widget: "limits",
+        keys: |config| &config.limits.keys,
+        keys_mut: |config| &mut config.limits.keys,
+        listing: |keys| limits::keymap(keys).map(|map| map.listing()),
+    },
 ];
 
 /// Whether `name` refers to a widget mirador knows how to build.
@@ -218,6 +226,11 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
             config.temperature.clone(),
         )),
         "host" => Box::new(host::HostPanel::new(&config.host)),
+        "limits" => {
+            #[cfg(test)]
+            refuse_a_fetch_thread(name)?;
+            Box::new(limits::LimitsPanel::new(config.limits.clone()))
+        }
         "calculator" => Box::new(calculator::CalculatorPanel::new(config.calculator)),
         _ => {
             let Some(plugin) = config.plugin(name) else {
@@ -339,8 +352,9 @@ mod tests {
     }
 
     /// The widgets whose constructor starts a fetch thread, and that `build`
-    /// therefore refuses under test: the thread's first act is a request.
-    const FETCHING: [&str; 3] = ["weather", "stocks", "news"];
+    /// therefore refuses under test: the thread's first act is a request, or for
+    /// `limits` a program that makes one.
+    const FETCHING: [&str; 4] = ["weather", "stocks", "news", "limits"];
 
     /// No test reads or writes the reader's own data directory.
     ///
@@ -386,7 +400,7 @@ mod tests {
     /// crash: users resize windows, and tiling window managers do it for them.
     ///
     /// `build` is still asked for every advertised widget, so a name it has
-    /// no arm for fails here. The three in `FETCHING` must be refused rather
+    /// no arm for fails here. The ones in `FETCHING` must be refused rather
     /// than built — this test used to build them, and the weather and news
     /// panels' threads went straight out to Open-Meteo and three RSS feeds on
     /// every run — so they are swept as `offline_panels` builds them, along
@@ -598,6 +612,10 @@ mod tests {
                 )),
             ),
             ("host", Box::new(host::HostPanel::canned(&config.host))),
+            (
+                "limits",
+                Box::new(limits::LimitsPanel::canned(config.limits.clone())),
+            ),
             (
                 "calculator",
                 Box::new(calculator::CalculatorPanel::new(config.calculator)),

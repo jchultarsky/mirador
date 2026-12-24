@@ -21,6 +21,7 @@ mod ical;
 mod keymap;
 mod keymap_dialog;
 mod layout_edit;
+mod limits;
 mod link;
 mod migrate;
 mod note;
