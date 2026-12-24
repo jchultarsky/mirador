@@ -867,7 +867,7 @@ dependencies = [
 
 [[package]]
 name = "mirador"
-version = "1.25.0"
+version = "1.25.1"
 dependencies = [
  "anyhow",
  "dirs",
