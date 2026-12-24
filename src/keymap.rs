@@ -310,6 +310,31 @@ impl<A> Meta<A> {
     }
 }
 
+/// The second set of resize keys. macOS takes Ctrl+arrows for Mission Control
+/// and Spaces, and Zellij takes Alt+arrows and Alt+`h`/`j`/`k`/`l` to move
+/// between panes; both leave these alone. No arrow chord is free everywhere —
+/// Windows Terminal resizes its own panes with these — which is why arrange
+/// mode has plain keys as well.
+const ALT_SHIFT: KeyModifiers = KeyModifiers::ALT.union(KeyModifiers::SHIFT);
+
+/// Default keys an action gained after its table could already be written, as
+/// `(action, key)`. One of these gives way to the same key written for
+/// anything else, where any other default is refused as bound twice: the
+/// reader wrote that line when the key was free, and a config that worked
+/// must not stop working because a later version wanted the key.
+const LATE_DEFAULTS: &[(&str, KeyCode, KeyModifiers)] = &[
+    ("resize_wider", KeyCode::Right, ALT_SHIFT),
+    ("resize_narrower", KeyCode::Left, ALT_SHIFT),
+    ("resize_taller", KeyCode::Down, ALT_SHIFT),
+    ("resize_shorter", KeyCode::Up, ALT_SHIFT),
+    // Arrange mode's.
+    ("resize_wider", KeyCode::Char('>'), KeyModifiers::NONE),
+    ("resize_narrower", KeyCode::Char('<'), KeyModifiers::NONE),
+    ("resize_taller", KeyCode::Char('+'), KeyModifiers::NONE),
+    ("resize_taller", KeyCode::Char('='), KeyModifiers::NONE),
+    ("resize_shorter", KeyCode::Char('-'), KeyModifiers::NONE),
+];
+
 /// Every action, in the order their hints appear.
 ///
 /// The order is the status bar's, and it is deliberate: the bar shows as many
@@ -386,7 +411,10 @@ const ACTIONS: &[Meta<Action>] = &[
     Meta {
         action: Action::ResizeWider,
         name: "resize_wider",
-        defaults: &[(KeyCode::Right, KeyModifiers::CONTROL)],
+        defaults: &[
+            (KeyCode::Right, KeyModifiers::CONTROL),
+            (KeyCode::Right, ALT_SHIFT),
+        ],
         label: "wider",
         primary: true,
         joins: false,
@@ -395,7 +423,10 @@ const ACTIONS: &[Meta<Action>] = &[
     Meta {
         action: Action::ResizeNarrower,
         name: "resize_narrower",
-        defaults: &[(KeyCode::Left, KeyModifiers::CONTROL)],
+        defaults: &[
+            (KeyCode::Left, KeyModifiers::CONTROL),
+            (KeyCode::Left, ALT_SHIFT),
+        ],
         label: "narrower",
         primary: true,
         joins: false,
@@ -404,7 +435,10 @@ const ACTIONS: &[Meta<Action>] = &[
     Meta {
         action: Action::ResizeTaller,
         name: "resize_taller",
-        defaults: &[(KeyCode::Down, KeyModifiers::CONTROL)],
+        defaults: &[
+            (KeyCode::Down, KeyModifiers::CONTROL),
+            (KeyCode::Down, ALT_SHIFT),
+        ],
         label: "taller",
         primary: true,
         joins: false,
@@ -413,7 +447,10 @@ const ACTIONS: &[Meta<Action>] = &[
     Meta {
         action: Action::ResizeShorter,
         name: "resize_shorter",
-        defaults: &[(KeyCode::Up, KeyModifiers::CONTROL)],
+        defaults: &[
+            (KeyCode::Up, KeyModifiers::CONTROL),
+            (KeyCode::Up, ALT_SHIFT),
+        ],
         label: "shorter",
         primary: true,
         joins: false,
@@ -559,6 +596,13 @@ impl Keymap {
     ///   panel, so a bare `h` would be taken from every panel that uses it,
     ///   and Shift alone is what arrange mode moves rows with.
     pub fn new(config: &KeysConfig) -> Result<Self, String> {
+        Self::giving_way(config, &[])
+    }
+
+    /// The same, with keys written in the tables the shell reads ahead of: a
+    /// resize key that is only a [late default](LATE_DEFAULTS) gives way to
+    /// one of those too.
+    fn giving_way(config: &KeysConfig, elsewhere: &[Key]) -> Result<Self, String> {
         for name in config.0.keys() {
             if !ACTIONS.iter().any(|meta| meta.name == name) {
                 let names: Vec<&str> = ACTIONS.iter().map(|meta| meta.name).collect();
@@ -571,7 +615,7 @@ impl Keymap {
 
         let mut keys: Vec<(Action, Vec<Key>)> = Vec::with_capacity(ACTIONS.len());
         for meta in ACTIONS {
-            let list = written_or_default(meta, config);
+            let list = written_or_default(meta, config, elsewhere);
             for key in &list {
                 check_key("keys", meta.name, *key)?;
                 check_resize_key(meta, *key)?;
@@ -647,12 +691,7 @@ impl Keymap {
     /// terminal costs is a hint dropped one column early.
     pub fn resize_bindings(&self) -> Vec<Binding> {
         let first = |action| self.keys(action).first().copied();
-        if let Some(text) = arrows_as_one([
-            first(Action::ResizeNarrower),
-            first(Action::ResizeWider),
-            first(Action::ResizeShorter),
-            first(Action::ResizeTaller),
-        ]) {
+        if let Some(text) = self.resize_arrows(0) {
             return vec![Binding::owned(text, "resize", true)];
         }
         [
@@ -669,6 +708,18 @@ impl Keymap {
         .collect()
     }
 
+    /// The four resize actions' keys at `position` in their lists, as one
+    /// hint, when they are the four arrows under one set of modifiers.
+    fn resize_arrows(&self, position: usize) -> Option<String> {
+        let at = |action| self.keys(action).get(position).copied();
+        arrows_as_one([
+            at(Action::ResizeNarrower),
+            at(Action::ResizeWider),
+            at(Action::ResizeShorter),
+            at(Action::ResizeTaller),
+        ])
+    }
+
     fn derive_bindings(&self) -> Vec<Binding> {
         let mut bindings = Vec::new();
         let mut aliases = Vec::new();
@@ -680,12 +731,16 @@ impl Keymap {
                     bindings.extend(self.resize_bindings());
                     resize_done = true;
                 }
-                // A second key for a resize is an alias like any other.
-                aliases.extend(
-                    keys.iter()
-                        .skip(1)
-                        .map(|key| Binding::owned(key.to_string(), meta.label, false)),
-                );
+                // A second key for a resize is an alias like any other, but
+                // four second keys that are the arrows are one line, not four.
+                if let Some(text) = self.resize_arrows(1) {
+                    if *action == Action::ResizeWider {
+                        aliases.push(Binding::owned(text, "resize", false));
+                    }
+                    aliases.extend(alias_hints(keys, 2, meta.label));
+                } else {
+                    aliases.extend(alias_hints(keys, 1, meta.label));
+                }
                 continue;
             }
             let mut keys = keys.iter();
@@ -863,11 +918,20 @@ fn bracket_depth_change(line: &str) -> i32 {
 }
 
 /// The keys `meta`'s action has: what its table wrote, or its defaults, with
-/// any key written twice kept once.
-fn written_or_default<A>(meta: &Meta<A>, config: &KeysConfig) -> Vec<Key> {
-    let mut list: Vec<Key> = match config.0.get(meta.name) {
-        Some(KeyList(written)) => written.clone(),
-        None => meta.default_keys(),
+/// any key written twice kept once. A [late default](LATE_DEFAULTS) is left
+/// out when the table wrote that key for another action, or it is in
+/// `elsewhere`.
+fn written_or_default<A>(meta: &Meta<A>, config: &KeysConfig, elsewhere: &[Key]) -> Vec<Key> {
+    let mut list = if let Some(KeyList(written)) = config.0.get(meta.name) {
+        written.clone()
+    } else {
+        let mut defaults = meta.default_keys();
+        defaults.retain(|key| {
+            let late = LATE_DEFAULTS.contains(&(meta.name, key.code, key.modifiers));
+            let written = || config.0.values().any(|KeyList(keys)| keys.contains(key));
+            !(late && (elsewhere.contains(key) || written()))
+        });
+        defaults
     };
     let mut seen = Vec::new();
     list.retain(|key| {
@@ -876,6 +940,17 @@ fn written_or_default<A>(meta: &Meta<A>, config: &KeysConfig) -> Vec<Key> {
         first
     });
     list
+}
+
+/// A help overlay hint for each of `keys` from position `from` on.
+fn alias_hints<'a>(
+    keys: &'a [Key],
+    from: usize,
+    label: &'a str,
+) -> impl Iterator<Item = Binding> + 'a {
+    keys.iter()
+        .skip(from)
+        .map(move |key| Binding::owned(key.to_string(), label.to_string(), false))
 }
 
 /// Refuse a key that no action in any table may have, whoever asked for it.
@@ -1062,7 +1137,7 @@ impl<A: Copy + PartialEq> PanelKeymap<A> {
 
         let mut keys: Vec<Vec<Key>> = Vec::with_capacity(actions.len());
         for meta in actions {
-            let list = written_or_default(meta, config);
+            let list = written_or_default(meta, config, &[]);
             for key in &list {
                 check_key(&scope, meta.name, *key)?;
             }
@@ -1170,6 +1245,10 @@ pub enum ArrangeAction {
     MoveDown,
     RowUp,
     RowDown,
+    ResizeWider,
+    ResizeNarrower,
+    ResizeTaller,
+    ResizeShorter,
     Keep,
     FocusNext,
     FocusPrevious,
@@ -1180,7 +1259,12 @@ const NONE: KeyModifiers = KeyModifiers::NONE;
 /// Arrange mode's actions and their default keys: the arrows and the vi
 /// letters to move, Shift to move the whole row — the bare key moves the
 /// small thing and the shifted key the thing it sits in, as in the clock
-/// panel — and `m`, `q` or Enter to keep what you have.
+/// panel — Vim's `<` `>` `-` `+` to resize, and `m`, `q` or Enter to keep
+/// what you have.
+///
+/// The resize keys here are plain because this is a mode, and that is their
+/// use: a chord can be taken by the desktop, the terminal or a multiplexer
+/// before mirador sees it, and a plain key is not.
 pub const ARRANGE_ACTIONS: &[Meta<ArrangeAction>] = &[
     Meta {
         action: ArrangeAction::MoveLeft,
@@ -1241,6 +1325,42 @@ pub const ARRANGE_ACTIONS: &[Meta<ArrangeAction>] = &[
         primary: true,
         joins: true,
         about: "move the panel's whole row down",
+    },
+    Meta {
+        action: ArrangeAction::ResizeWider,
+        name: "resize_wider",
+        defaults: &[(KeyCode::Char('>'), NONE)],
+        label: "wider",
+        primary: false,
+        joins: false,
+        about: "widen the panel",
+    },
+    Meta {
+        action: ArrangeAction::ResizeNarrower,
+        name: "resize_narrower",
+        defaults: &[(KeyCode::Char('<'), NONE)],
+        label: "narrower",
+        primary: false,
+        joins: false,
+        about: "narrow the panel",
+    },
+    Meta {
+        action: ArrangeAction::ResizeTaller,
+        name: "resize_taller",
+        defaults: &[(KeyCode::Char('+'), NONE), (KeyCode::Char('='), NONE)],
+        label: "taller",
+        primary: false,
+        joins: false,
+        about: "make the panel's row taller",
+    },
+    Meta {
+        action: ArrangeAction::ResizeShorter,
+        name: "resize_shorter",
+        defaults: &[(KeyCode::Char('-'), NONE)],
+        label: "shorter",
+        primary: false,
+        joins: false,
+        about: "make the panel's row shorter",
     },
     Meta {
         action: ArrangeAction::Keep,
@@ -1338,7 +1458,22 @@ pub fn arrange_legend(map: &PanelKeymap<ArrangeAction>, resize: Vec<Binding>) ->
     if let Some(keys) = pair(first(A::RowUp), first(A::RowDown)) {
         legend.push(Binding::owned(keys, "move row", true));
     }
-    legend.extend(resize);
+    // The mode's own resize keys, since a plain key is the one that arrives
+    // whatever mirador is running inside; the bar outside the mode shows the
+    // shell's. Those stand in when one of the four has no key here.
+    let sizes = [
+        A::ResizeNarrower,
+        A::ResizeWider,
+        A::ResizeShorter,
+        A::ResizeTaller,
+    ]
+    .map(|action| first(action).map(|key| key.to_string()));
+    if let [Some(narrower), Some(wider), Some(shorter), Some(taller)] = sizes {
+        let keys = format!("{narrower} {wider} {shorter} {taller}");
+        legend.push(Binding::owned(keys, "resize", true));
+    } else {
+        legend.extend(resize);
+    }
     if let Some(keys) = pair(first(A::MoveUp), first(A::MoveDown)) {
         legend.push(Binding::owned(format!("{keys} at edge"), "new row", true));
     }
@@ -1526,7 +1661,16 @@ impl KeyTables {
     /// resize key in arrange mode's table or a panel's, the help key in the
     /// help overlay's — since it would never arrive. See [`read_first`].
     pub fn check(&self) -> Result<(Keymap, PanelListing), String> {
-        let shell = Keymap::new(&self.shell)?;
+        // Written in a table resizing is read before, so a late resize default
+        // has to give way to them as well as to the shell's own.
+        let elsewhere: Vec<Key> = self
+            .scopes
+            .iter()
+            .filter(|(table, _)| read_first(table).iter().any(|action| action.is_resize()))
+            .flat_map(|(_, keys)| keys.0.values())
+            .flat_map(|KeyList(keys)| keys.iter().copied())
+            .collect();
+        let shell = Keymap::giving_way(&self.shell, &elsewhere)?;
         let clash = |table: &str, listing: &[Listed]| -> Result<(), String> {
             for &action in read_first(table) {
                 for key in shell.keys(action) {
@@ -1812,6 +1956,9 @@ mod tests {
         ];
         for (code, held, action) in expected {
             assert_eq!(map.action(event(code, held)), Some(action), "{code:?}");
+            if action.is_resize() {
+                assert_eq!(map.action(event(code, ALT_SHIFT)), Some(action), "{code:?}");
+            }
         }
         assert_eq!(
             ACTIONS.len(),
@@ -1847,6 +1994,7 @@ mod tests {
             ("t", "theme", true),
             ("Ctrl+←→↑↓", "resize", true),
             ("Shift+Tab", "focus back", false),
+            ("Alt+Shift+←→↑↓", "resize", false),
             ("1-9", "jump to panel", false),
             ("Ctrl+C", "quit", false),
         ]
@@ -2318,6 +2466,11 @@ mod tests {
             (KeyCode::Char('K'), shift, A::RowUp),
             (KeyCode::Down, shift, A::RowDown),
             (KeyCode::Char('J'), NONE, A::RowDown),
+            (KeyCode::Char('>'), shift, A::ResizeWider),
+            (KeyCode::Char('<'), NONE, A::ResizeNarrower),
+            (KeyCode::Char('+'), shift, A::ResizeTaller),
+            (KeyCode::Char('='), NONE, A::ResizeTaller),
+            (KeyCode::Char('-'), NONE, A::ResizeShorter),
             (KeyCode::Enter, NONE, A::Keep),
             (KeyCode::Char('m'), NONE, A::Keep),
             (KeyCode::Char('q'), NONE, A::Keep),
@@ -2356,7 +2509,7 @@ mod tests {
                 "↵ keep",
                 "Esc cancel",
                 "Shift+↑↓ move row",
-                "Ctrl+←→↑↓ resize",
+                "< > - + resize",
                 "↑↓ at edge new row",
             ]
         );
@@ -2394,7 +2547,7 @@ mod tests {
                 "space keep",
                 "Esc cancel",
                 "W / S move row",
-                "Ctrl+←→↑↓ resize",
+                "< > - + resize",
                 "w / s at edge new row",
             ]
         );
@@ -2403,6 +2556,84 @@ mod tests {
             map.action(event(KeyCode::Right, NONE)),
             None,
             "the old key is free"
+        );
+    }
+
+    /// The mode's legend falls back to the shell's resize keys when one of its
+    /// own has been unbound, rather than showing three of four.
+    #[test]
+    fn a_legend_missing_a_resize_key_shows_the_shells() {
+        let map = arrange("resize_taller = []").expect("valid");
+        let legend = arrange_legend(&map, Keymap::default().resize_bindings());
+        let resize: Vec<&str> = legend
+            .iter()
+            .filter(|b| b.action == "resize")
+            .map(|b| b.key.as_ref())
+            .collect();
+        assert_eq!(resize, ["Ctrl+←→↑↓"]);
+    }
+
+    /// Every late default is a real one, or the entry protects nothing.
+    #[test]
+    fn every_late_default_is_a_default() {
+        let shell = Keymap::default();
+        let mode = arrange("").expect("valid");
+        for &(name, code, modifiers) in LATE_DEFAULTS {
+            let key = Key::new(code, modifiers);
+            let named = shell.action(key).map(Action::name).or_else(|| {
+                ARRANGE_ACTIONS
+                    .iter()
+                    .find(|meta| Some(meta.action) == mode.action(key))
+                    .map(|meta| meta.name)
+            });
+            assert_eq!(named, Some(name), "{key}");
+        }
+    }
+
+    /// The compatibility promise: a config that gave one of the new resize
+    /// keys to something else, back when it was free, still loads, and the
+    /// key does what the config says. In the shell's own table, in arrange
+    /// mode's, and in a panel's.
+    #[test]
+    fn a_key_already_in_a_config_wins_over_a_default_that_came_later() {
+        let tables = |shell: &str, table: &'static str, keys: &str| KeyTables {
+            shell: keys_config(&format!("[keys]\n{shell}")),
+            scopes: [(table, toml::from_str(keys).expect("a table"))].into(),
+        };
+        let taken = key("alt+shift+right");
+
+        let (shell, _) = tables("theme = \"alt+shift+right\"", "cpu", "")
+            .check()
+            .expect("still loads");
+        assert_eq!(shell.action(taken), Some(Action::Theme));
+        assert_eq!(shell.action(key("ctrl+right")), Some(Action::ResizeWider));
+        assert_eq!(
+            shell.action(key("alt+shift+left")),
+            Some(Action::ResizeNarrower),
+            "only the key that was taken gives way"
+        );
+
+        for (table, action) in [("cpu", "per_core"), ("arrange", "move_right")] {
+            let (shell, _) = tables("", table, &format!("{action} = \"alt+shift+right\""))
+                .check()
+                .unwrap_or_else(|e| panic!("[{table}.keys] still loads: {e}"));
+            assert_eq!(shell.action(taken), None, "{table}");
+        }
+
+        let map = arrange("keep = \"=\"\nmove_left = \"<\"").expect("still loads");
+        assert_eq!(map.action(key("=")), Some(ArrangeAction::Keep));
+        assert_eq!(map.action(key("<")), Some(ArrangeAction::MoveLeft));
+        assert_eq!(map.action(key("+")), Some(ArrangeAction::ResizeTaller));
+
+        // Two keys the reader wrote are still a clash worth refusing.
+        assert!(
+            tables(
+                "resize_wider = \"alt+shift+right\"",
+                "cpu",
+                "per_core = \"alt+shift+right\""
+            )
+            .check()
+            .is_err()
         );
     }
 

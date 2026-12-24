@@ -1029,7 +1029,7 @@ else, for a keymap mistake that stops mirador starting.
 | `w` | Choose which panels are shown |
 | `m` | Rearrange the panels — see below |
 | `t` | Choose a theme, previewing as you move — see below |
-| `Ctrl+←→↑↓` | Resize the focused panel against its neighbour |
+| `Ctrl+←→↑↓` / `Alt+Shift+←→↑↓` | Resize the focused panel against its neighbour |
 | `q` / `Ctrl+C` | Quit |
 
 ### Changing the keys
@@ -1040,30 +1040,38 @@ the ones you want and leave the rest:
 
 ```toml
 [keys]
-# Ctrl+arrows switch desktops on a Mac. Option+arrows, as iTerm2 sends them;
-# Terminal needs letters instead — see below.
-resize_wider    = "alt+right"
-resize_narrower = "alt+left"
-resize_taller   = "alt+down"
-resize_shorter  = "alt+up"
-quit            = ["q", "x"]   # several keys for one action
-theme           = []           # or none at all
+resize_wider = "ctrl+alt+right"   # in place of both default keys
+quit         = ["q", "x"]         # several keys for one action
+theme        = []                 # or none at all
 ```
 
 Keys are written in words — `q`, `?`, `tab`, `shift+tab`, `space`, `f5`,
 `ctrl+left`, `alt+h` — and the status bar, the help overlay and the arrange
 legend all show the keys you chose rather than the defaults.
 
-On a Mac, what arrives depends on the terminal, and these were measured
-rather than assumed:
+#### When the resize keys do nothing
 
-- **iTerm2** passes Option+arrows through as Alt+arrows unchanged, so the
-  example above works as it is. Ctrl+Shift+arrows and Ctrl+Option+arrows
-  arrive intact too. Option with a *letter* types a symbol unless the Left
-  Option key is set to "Esc+".
+Something in front of mirador has usually taken them. No combination of
+modifiers and arrows is free everywhere, so there are three ways to resize:
+
+| Keys | Taken by |
+| --- | --- |
+| `Ctrl+←→↑↓` | macOS, for Mission Control and switching Spaces |
+| `Alt+Shift+←→↑↓` | Windows Terminal, to resize its own panes |
+| `m`, then `<` `>` `-` `+` | nothing: they are plain keys |
+
+On a Mac, Alt is the Option key, and what arrives depends on the terminal:
+
+- **iTerm2** passes Option+arrows through as Alt+arrows, and Ctrl+Shift+arrows
+  and Ctrl+Option+arrows intact. Option with a *letter* types a symbol unless
+  the Left Option key is set to "Esc+".
+- **Zellij** takes Alt+arrows and `alt+h`/`j`/`k`/`l` to move between its own
+  panes, so do not move the resize keys there. It passes Alt+Shift+arrows on.
+  In Zellij's own terminal window only the left Option key is Alt, unless
+  `macos_option_as_alt` says otherwise.
 - **Terminal** passes no Option, Ctrl+Shift or Ctrl+Option arrow through
-  intact. Turn on "Use Option as Meta key" and use letters —
-  `alt+h`/`j`/`k`/`l` — which then arrive as Alt+letters. Do not use
+  intact, so use `m`. Or turn on "Use Option as Meta key" and move the resize
+  keys to `alt+h`/`j`/`k`/`l`, which then arrive as Alt+letters. Do not use
   Option+`↑`/`↓` there: with that setting Terminal sends each as `Esc`
   followed by two characters, so the `Esc` backs out of whatever is open and
   the characters are typed into the focused panel.
@@ -1073,7 +1081,8 @@ A few rules keep a keymap from locking you out. `Ctrl+C` always quits and
 keys are read before the focused panel sees them, so each needs `Ctrl` or `Alt`
 held. Every other key is offered to the focused panel first, the way `q` is
 today. And a key given to two actions is refused at startup, naming the line to
-change.
+change — except that `Alt+Shift+←→↑↓` and arrange mode's resize keys, which came
+later than the rest, give way to anything your config already uses them for.
 
 ### Changing a panel's keys
 
@@ -1162,8 +1171,12 @@ The panels themselves move as you press, so what you see is what you will get.
 `Enter` keeps the arrangement and `Esc` puts everything back exactly as it was.
 `Ctrl+C` quits and keeps it, as `Enter` would: the arrangement on screen when
 you leave is the one you come back to.
-`Tab` picks a different panel to move without leaving the mode, and `Ctrl+←→↑↓`
-still resize while you are in there.
+`Tab` picks a different panel to move without leaving the mode.
+
+`<` and `>` make the panel narrower and wider, and `-` and `+` (or `=`) make its
+row shorter and taller. These are plain keys, so they arrive inside Zellij, tmux
+or any terminal. `Ctrl+←→↑↓` and `Alt+Shift+←→↑↓` resize in here too, where
+nothing else has taken them.
 
 Every one of these keys except `Esc` and `1` – `9` can be moved under
 `[arrange.keys]` in the config, which lists each action with its default —

@@ -757,16 +757,12 @@ sample_secs = 2               # see the note under [cpu]. Sampling the
 # action a list for several keys — quit = ["q", "x"] — or [] to unbind it.
 #
 # The resize keys are read before the focused panel sees them, so each needs
-# Ctrl or Alt held. On a Mac, where Ctrl+arrows switch desktops, it depends on
-# the terminal. iTerm2 passes Option+arrows through as Alt+arrows, so
-# "alt+right" and its siblings work as they are. Terminal passes no Option
-# arrow through intact: turn on "Use Option as Meta key" and use letters,
-#   resize_narrower = "alt+h"
-#   resize_taller   = "alt+j"
-#   resize_shorter  = "alt+k"
-#   resize_wider    = "alt+l"
-# and leave Option+up and Option+down alone there, which that setting sends
-# as Esc and two characters: the Esc backs out of whatever is open.
+# Ctrl or Alt held. There are two sets because Ctrl+arrows switch desktops on
+# a Mac, and Zellij takes both Alt+arrows and alt+h/j/k/l to move between its
+# own panes. On a Mac, Alt is the Option key. iTerm2 passes Option+Shift+arrows
+# through as they are; Terminal passes no Option arrow intact, and Windows
+# Terminal keeps Alt+Shift+arrows for itself. In any of them, m and then
+# < > - + resizes with no modifier at all.
 #
 # Every other key here is offered to the focused panel first, so a panel that
 # uses a key keeps it while that panel is focused. Two keys are not in this
@@ -795,24 +791,28 @@ sample_secs = 2               # see the note under [cpu]. Sampling the
 # panels          = "w"
 # arrange         = "m"
 # theme           = "t"
-# resize_wider    = "ctrl+right"
-# resize_narrower = "ctrl+left"
-# resize_taller   = "ctrl+down"
-# resize_shorter  = "ctrl+up"
+# resize_wider    = ["ctrl+right", "alt+shift+right"]
+# resize_narrower = ["ctrl+left", "alt+shift+left"]
+# resize_taller   = ["ctrl+down", "alt+shift+down"]
+# resize_shorter  = ["ctrl+up", "alt+shift+up"]
 
 # Arrange mode's keys, while `m` is on. Esc always cancels the arrangement
 # and 1-9 still pick a panel, so neither is here. The resize keys above keep
 # working in the mode, so none of these may be one of them.
 [arrange.keys]
-# move_left      = ["left", "h"]
-# move_right     = ["right", "l"]
-# move_up        = ["up", "k"]
-# move_down      = ["down", "j"]
-# row_up         = ["shift+up", "K"]
-# row_down       = ["shift+down", "J"]
-# keep           = ["enter", "m", "q"]
-# focus_next     = "tab"
-# focus_previous = "shift+tab"
+# move_left       = ["left", "h"]
+# move_right      = ["right", "l"]
+# move_up         = ["up", "k"]
+# move_down       = ["down", "j"]
+# row_up          = ["shift+up", "K"]
+# row_down        = ["shift+down", "J"]
+# resize_wider    = ">"
+# resize_narrower = "<"
+# resize_taller   = ["+", "="]
+# resize_shorter  = "-"
+# keep            = ["enter", "m", "q"]
+# focus_next      = "tab"
+# focus_previous  = "shift+tab"
 
 # The panel picker's keys, while `w` is open. Esc always closes it, whatever
 # else does.

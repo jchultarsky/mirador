@@ -183,13 +183,14 @@ pub const COLUMNS: &[Column] = &[
     Column::flex("does", 5).drops_below(64),
 ];
 
-/// The widest the dialog draws: wide enough that every explanation arrives
-/// whole in its column, which at 96 cells inside the frame is 44.
-/// `every_explanation_arrives_whole_at_the_dialogs_widest` holds the two
+/// The widest the dialog draws: wide enough that every explanation and every
+/// default key list arrives whole in its column.
+/// `every_explanation_arrives_whole_at_the_dialogs_widest` and
+/// `every_default_key_arrives_whole_at_the_dialogs_widest` hold them
 /// together, so a longer explanation is shortened rather than cut. A
 /// narrower terminal still gets a narrower dialog, and the explanations an
 /// `…` where they no longer fit.
-const WIDTH: u16 = 100;
+const WIDTH: u16 = 106;
 
 /// The key table: a header, the shell's keys, then each panel's under the
 /// heading of the table its keys are written in, since that heading is the
@@ -661,6 +662,35 @@ mod tests {
             keys_style(at("per_core")),
             "a moved key stands out"
         );
+    }
+
+    /// `Ctrl+→ Alt+Shift+→` was drawn `Ctrl+→ Alt+Shif…`, which hides the
+    /// one part of the key a reader came to find.
+    #[test]
+    fn every_default_key_arrives_whole_at_the_dialogs_widest() {
+        let panels = panel_keys("");
+        let theme = Theme::default();
+        let width = WIDTH - crate::frame::FRAME_WIDTH;
+        let text: Vec<String> = KeymapDialog::new()
+            .lines(&Keymap::default(), &panels, None, &theme, width)
+            .iter()
+            .map(|line| line.spans.iter().map(|s| s.content.as_ref()).collect())
+            .collect();
+        let shell = Action::LISTED
+            .iter()
+            .map(|action| (action.name(), action.defaults()));
+        let others = panels
+            .iter()
+            .flat_map(|(_, listing)| listing.iter().map(|l| (l.name, l.defaults.clone())));
+        for (name, keys) in shell.chain(others) {
+            let words: Vec<String> = keys.iter().map(ToString::to_string).collect();
+            let words = words.join(" ");
+            assert!(
+                text.iter()
+                    .any(|row| row.starts_with(name) && row.matches(&words).count() >= 2),
+                "{name}'s `{words}` is cut: {text:#?}"
+            );
+        }
     }
 
     /// The action column holds the word a reader copies into a key table, so

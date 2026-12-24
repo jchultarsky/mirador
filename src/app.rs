@@ -972,20 +972,7 @@ impl App {
         if let Some(action) = resize
             && !self.focus_captures_input()
         {
-            let resized = match action {
-                Action::ResizeWider => self.resize_width(true),
-                Action::ResizeNarrower => self.resize_width(false),
-                Action::ResizeTaller => self.resize_height(true),
-                _ => self.resize_height(false),
-            };
-            // Only a resize that actually moved something needs writing. Held
-            // against a minimum, the key repeats without changing anything, and
-            // marking those dirty would write the config on shutdown after a
-            // session that changed nothing.
-            self.layout_dirty |= resized;
-            if resized {
-                self.last_resize = Some(Instant::now());
-            }
+            self.resize_focused(action);
             // Swallowed either way: a resize that hit the minimum is still a
             // resize key, and must not fall through to a panel binding.
             return;
@@ -1216,10 +1203,14 @@ impl App {
             // moves the small thing, the shifted key the thing it sits in.
             //
             // Not `Ctrl+←→↑↓`, which #100 proposed: those resize inside this
-            // mode, advertised in the legend and pinned by
+            // mode as they do outside it, pinned by
             // `ctrl_arrows_still_resize_inside_arrange_mode`.
             ArrangeAction::RowUp => self.move_focused_row(false),
             ArrangeAction::RowDown => self.move_focused_row(true),
+            ArrangeAction::ResizeWider => self.resize_focused(Action::ResizeWider),
+            ArrangeAction::ResizeNarrower => self.resize_focused(Action::ResizeNarrower),
+            ArrangeAction::ResizeTaller => self.resize_focused(Action::ResizeTaller),
+            ArrangeAction::ResizeShorter => self.resize_focused(Action::ResizeShorter),
             ArrangeAction::MoveLeft => self.move_focused(Direction::Left),
             ArrangeAction::MoveRight => self.move_focused(Direction::Right),
             ArrangeAction::MoveUp => self.move_focused(Direction::Up),
@@ -1572,6 +1563,25 @@ impl App {
         weights[taker] = grows.saturating_add(step);
         weights[donor] = shrinks - step;
         true
+    }
+
+    /// Do one of the four resize actions, from the shell's keys or from
+    /// arrange mode's.
+    fn resize_focused(&mut self, action: Action) {
+        let resized = match action {
+            Action::ResizeWider => self.resize_width(true),
+            Action::ResizeNarrower => self.resize_width(false),
+            Action::ResizeTaller => self.resize_height(true),
+            _ => self.resize_height(false),
+        };
+        // Only a resize that actually moved something needs writing. Held
+        // against a minimum, the key repeats without changing anything, and
+        // marking those dirty would write the config on shutdown after a
+        // session that changed nothing.
+        self.layout_dirty |= resized;
+        if resized {
+            self.last_resize = Some(Instant::now());
+        }
     }
 
     /// Widen or narrow the focused panel against its neighbour in the row.
@@ -2149,16 +2159,16 @@ impl App {
 
         let panel_keys: &[Binding] = panel.map_or(&[], |(_, keys)| keys);
         // Sized to the widest key on show rather than to a constant. The
-        // constant was 12, the width of the longest key the program has, so
+        // constant was 12, the width of the longest key the program had, so
         // `q` was followed by eleven spaces in every overlay ever drawn and the
-        // actions began a third of the way across a 46-cell popup. Still capped
-        // at 12: a plugin names its own keys, and one long enough to push the
+        // actions began a third of the way across a 46-cell popup. Still capped,
+        // at the shell's own widest, `Alt+Shift+←→↑↓`: a plugin names its own keys, and one long enough to push the
         // actions off the edge would be a plugin deciding how this dialog is
         // laid out.
         let key_column = global
             .iter()
             .chain(panel_keys)
-            .map(|binding| crate::grid::display_width(&binding.key).min(12))
+            .map(|binding| crate::grid::display_width(&binding.key).min(14))
             .max()
             .unwrap_or(1);
         let entry = |binding: &Binding| {
@@ -2558,18 +2568,17 @@ mod tests {
         );
     }
 
-    /// The bar is built from one table, so a hint cannot be worded differently
-    /// in two places — but it *can* be worded differently from the legend and
-    /// `--help`, which are separate strings. All three say `Ctrl+←→↑↓`.
+    /// The bar shows the shell's resize keys and arrange mode its own, which
+    /// need no modifier and so arrive inside Zellij, tmux and any terminal.
     #[test]
-    fn the_resize_hint_is_worded_the_way_arrange_mode_words_it() {
+    fn each_bar_shows_the_resize_keys_that_are_its_own() {
         let mut app = App::new(resizable()).expect("builds");
         let plain = status_bar_at(&mut app, 120);
         app.handle_key(KeyEvent::from(KeyCode::Char('m')));
         let legend = status_bar_at(&mut app, 120);
         assert!(
-            plain.contains("Ctrl+←→↑↓ resize") && legend.contains("Ctrl+←→↑↓ resize"),
-            "the same key must read the same in both bars:\n  {plain}\n  {legend}"
+            plain.contains("Ctrl+←→↑↓ resize") && legend.contains("< > - + resize"),
+            "each bar names its resize keys:\n  {plain}\n  {legend}"
         );
     }
 
@@ -2897,6 +2906,63 @@ mod tests {
         assert!(app.arranging.is_some(), "and did not close the mode");
     }
 
+    /// The second set, for a Mac inside Zellij, where macOS has Ctrl+arrows
+    /// and Zellij has Alt+arrows.
+    #[test]
+    fn alt_shift_arrows_resize_in_and_out_of_arrange_mode() {
+        for arranging in [false, true] {
+            let mut app = App::new(resizable()).expect("builds");
+            if arranging {
+                app.handle_key(KeyEvent::from(KeyCode::Char('m')));
+            }
+            let before = widths(&app);
+            let held = KeyModifiers::ALT | KeyModifiers::SHIFT;
+            app.handle_key(KeyEvent::new(KeyCode::Right, held));
+            assert_ne!(widths(&app), before, "arranging: {arranging}");
+        }
+    }
+
+    /// Arrange mode's plain keys resize, stay in the mode, and are undone by
+    /// Esc with the rest of the arrangement. Outside the mode they are the
+    /// panel's.
+    #[test]
+    fn plain_keys_resize_in_arrange_mode_and_nowhere_else() {
+        let heights =
+            |app: &App| -> Vec<u16> { app.config.layout.rows.iter().map(|r| r.height).collect() };
+        let press = |app: &mut App, c| app.handle_key(KeyEvent::from(KeyCode::Char(c)));
+        let mut app = App::new(resizable()).expect("builds");
+        let (width, height) = (widths(&app), heights(&app));
+
+        for c in ['>', '<', '+', '-'] {
+            press(&mut app, c);
+        }
+        assert_eq!(
+            (widths(&app), heights(&app)),
+            (width.clone(), height.clone())
+        );
+
+        press(&mut app, 'm');
+        press(&mut app, '>');
+        assert!(widths(&app)[0] > width[0], "> widens");
+        press(&mut app, '<');
+        assert_eq!(widths(&app), width, "< narrows");
+        press(&mut app, '+');
+        assert!(heights(&app)[0] > height[0], "+ makes it taller");
+        press(&mut app, '-');
+        assert_eq!(heights(&app), height, "- makes it shorter");
+        press(&mut app, '=');
+        assert!(heights(&app)[0] > height[0], "= is + without Shift");
+        press(&mut app, '>');
+        assert!(app.arranging.is_some(), "still in the mode");
+
+        app.handle_key(KeyEvent::from(KeyCode::Esc));
+        assert_eq!(
+            (widths(&app), heights(&app)),
+            (width, height),
+            "Esc undoes it"
+        );
+    }
+
     #[test]
     fn resize_keys_are_claimed_before_the_focused_panel_sees_them() {
         // The calendar binds bare Left/Right and ignores modifiers, so if the
@@ -3125,7 +3191,7 @@ mod tests {
     }
 
     /// The key column was a hardcoded 12 — the width of the longest key the
-    /// program has — so every overlay ever drawn put eleven spaces after `q`
+    /// program had — so every overlay ever drawn put eleven spaces after `q`
     /// and began its actions a third of the way across a 46-cell popup.
     ///
     /// Asserted against the widest key actually on show, not against a number:
@@ -3146,9 +3212,9 @@ mod tests {
             .map(|binding| crate::grid::display_width(&binding.key))
             .max()
             .expect("there are bindings");
-        assert!(
-            widest < 12,
-            "no key is 12 cells wide any more, so a column of 12 is padding: {widest}"
+        assert_ne!(
+            widest, 12,
+            "at 12 this could not tell a measured column from the old constant"
         );
 
         // `q quit` is the shortest key in the overlay and so the one the old
@@ -4231,8 +4297,9 @@ mod tests {
         let legend = status_bar_at(&mut app, 120);
         app.handle_key(KeyEvent::from(KeyCode::Enter));
         let plain = status_bar_at(&mut app, 120);
+        assert!(plain.contains("Alt+←→↑↓ resize"), "{plain}");
+        assert!(legend.contains("< > - + resize"), "{legend}");
         for bar in [&plain, &legend] {
-            assert!(bar.contains("Alt+←→↑↓ resize"), "{bar}");
             assert!(!bar.contains("Ctrl+←"), "{bar}");
         }
     }
