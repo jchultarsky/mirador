@@ -480,6 +480,20 @@ impl Action {
         )
     }
 
+    /// Which section of the help overlay lists the action.
+    fn help_group(self) -> HelpGroup {
+        match self {
+            Self::FocusNext | Self::FocusPrevious => HelpGroup::Focus,
+            Self::Panels
+            | Self::Arrange
+            | Self::ResizeWider
+            | Self::ResizeNarrower
+            | Self::ResizeTaller
+            | Self::ResizeShorter => HelpGroup::Panels,
+            Self::Help | Self::Quit | Self::Theme => HelpGroup::General,
+        }
+    }
+
     fn meta(self) -> &'static Meta<Action> {
         ACTIONS
             .iter()
@@ -571,6 +585,31 @@ impl<'de> Deserialize<'de> for KeyList {
 #[serde(transparent)]
 pub struct KeysConfig(pub BTreeMap<String, KeyList>);
 
+/// The sections the help overlay sorts the shell's keys into.
+///
+/// The status bar's order is by what survives a narrow terminal, with every
+/// second key after every first one. Read as a list, that split each pair:
+/// `Tab` from `Shift+Tab`, and one resize key from the other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum HelpGroup {
+    Focus,
+    Panels,
+    General,
+}
+
+impl HelpGroup {
+    /// Every section, in the order the overlay lists them.
+    const LISTED: [Self; 3] = [Self::Focus, Self::Panels, Self::General];
+
+    fn title(self) -> &'static str {
+        match self {
+            Self::Focus => "focus",
+            Self::Panels => "panels",
+            Self::General => "general",
+        }
+    }
+}
+
 /// The shell's keys: the defaults, with `[keys]` laid over them.
 #[derive(Debug, Clone)]
 pub struct Keymap {
@@ -579,6 +618,8 @@ pub struct Keymap {
     keys: Vec<(Action, Vec<Key>)>,
     /// The hints, built once, since the map cannot change while running.
     bindings: Vec<Binding>,
+    /// The same hints under the help overlay's headings.
+    help_sections: Vec<(&'static str, Vec<Binding>)>,
 }
 
 impl Keymap {
@@ -641,8 +682,17 @@ impl Keymap {
         let mut keymap = Self {
             keys,
             bindings: Vec::new(),
+            help_sections: Vec::new(),
         };
-        keymap.bindings = keymap.derive_bindings();
+        let derived = keymap.derive_bindings();
+        keymap.help_sections = HelpGroup::LISTED
+            .into_iter()
+            .map(|group| {
+                let hints = derived.iter().filter(|(in_group, _)| *in_group == group);
+                (group.title(), hints.map(|(_, hint)| hint.clone()).collect())
+            })
+            .collect();
+        keymap.bindings = derived.into_iter().map(|(_, hint)| hint).collect();
         Ok(keymap)
     }
 
@@ -668,9 +718,15 @@ impl Keymap {
         self.keys(action) == action.defaults().as_slice()
     }
 
-    /// The shell's hints, for the status bar and the help overlay.
+    /// The shell's hints, in the status bar's order.
     pub fn bindings(&self) -> &[Binding] {
         &self.bindings
+    }
+
+    /// The same hints sorted by what they are for, each section under its
+    /// title, for the help overlay. A section with no keys left is empty.
+    pub fn help_sections(&self) -> &[(&'static str, Vec<Binding>)] {
+        &self.help_sections
     }
 
     /// The resize hints on their own, for the arrange legend.
@@ -720,40 +776,42 @@ impl Keymap {
         ])
     }
 
-    fn derive_bindings(&self) -> Vec<Binding> {
+    fn derive_bindings(&self) -> Vec<(HelpGroup, Binding)> {
         let mut bindings = Vec::new();
         let mut aliases = Vec::new();
         let mut resize_done = false;
         for (action, keys) in &self.keys {
             let meta = action.meta();
+            let group = action.help_group();
+            let grouped = |hint| (group, hint);
             if action.is_resize() {
                 if !resize_done {
-                    bindings.extend(self.resize_bindings());
+                    bindings.extend(self.resize_bindings().into_iter().map(grouped));
                     resize_done = true;
                 }
                 // A second key for a resize is an alias like any other, but
                 // four second keys that are the arrows are one line, not four.
                 if let Some(text) = self.resize_arrows(1) {
                     if *action == Action::ResizeWider {
-                        aliases.push(Binding::owned(text, "resize", false));
+                        aliases.push(grouped(Binding::owned(text, "resize", false)));
                     }
-                    aliases.extend(alias_hints(keys, 2, meta.label));
+                    aliases.extend(alias_hints(keys, 2, meta.label).map(grouped));
                 } else {
-                    aliases.extend(alias_hints(keys, 1, meta.label));
+                    aliases.extend(alias_hints(keys, 1, meta.label).map(grouped));
                 }
                 continue;
             }
-            let mut keys = keys.iter();
-            if let Some(key) = keys.next() {
-                bindings.push(Binding::owned(key.to_string(), meta.label, meta.primary));
+            if let Some(key) = keys.first() {
+                let hint = Binding::owned(key.to_string(), meta.label, meta.primary);
+                bindings.push(grouped(hint));
             }
-            aliases.extend(keys.map(|key| Binding::owned(key.to_string(), meta.label, false)));
+            aliases.extend(alias_hints(keys, 1, meta.label).map(grouped));
         }
         bindings.extend(aliases);
         // Not in the map, and so not derived from it: the jump keys have no
         // action yet, and Ctrl+C is never an action at all.
-        bindings.push(Binding::extra("1-9", "jump to panel"));
-        bindings.push(Binding::extra("Ctrl+C", "quit"));
+        bindings.push((HelpGroup::Focus, Binding::extra("1-9", "jump to panel")));
+        bindings.push((HelpGroup::General, Binding::extra("Ctrl+C", "quit")));
         bindings
     }
 }
@@ -2000,6 +2058,29 @@ mod tests {
         ]
         .map(|(k, a, p)| (k.to_string(), a.to_string(), p));
         assert_eq!(drawn, expected);
+    }
+
+    /// The status bar's order put `Shift+Tab` between the two resize keys. The
+    /// help overlay's sections hold every hint once, with keys that belong
+    /// together beside each other.
+    #[test]
+    fn the_help_sections_hold_every_hint_and_keep_related_keys_together() {
+        let map = Keymap::default();
+        let drawn: Vec<(&str, Vec<&str>)> = map
+            .help_sections()
+            .iter()
+            .map(|(title, hints)| (*title, hints.iter().map(|b| b.key.as_ref()).collect()))
+            .collect();
+        assert_eq!(
+            drawn,
+            [
+                ("focus", vec!["Tab", "Shift+Tab", "1-9"]),
+                ("panels", vec!["w", "m", "Ctrl+←→↑↓", "Alt+Shift+←→↑↓"]),
+                ("general", vec!["?", "q", "t", "Ctrl+C"]),
+            ]
+        );
+        let listed: usize = map.help_sections().iter().map(|(_, h)| h.len()).sum();
+        assert_eq!(listed, map.bindings().len(), "a hint is in no section");
     }
 
     /// #284: Ctrl+arrows switch desktops on a Mac, so the reader moves resize

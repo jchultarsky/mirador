@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **The key help (`?`) groups its keys by what they are for**: focus, panels,
+  general, then the focused panel's own. Keys that do the same thing share one
+  entry, such as `q or Ctrl+C`, so resizing is listed once rather than twice
+  with `Shift+Tab` in between.
+
 ## [1.25.0] - 2026-12-23
 
 ### Added
