@@ -2134,61 +2134,67 @@ impl App {
         Some(format!("mirador {latest} is out   mirador --update "))
     }
 
-    /// The overlay's text: the global keys, then the focused panel's own.
+    /// The overlay's text: the shell's keys under their headings, then the
+    /// focused panel's own.
     ///
     /// Split out from `render_help` because that function reached clippy's
     /// hundred-line limit — the same wall `run()` hit when #177 and #182 landed
     /// together. The seam is a real one either way: this half decides what the
     /// overlay *says*, the other half where it sits.
     fn help_lines(
-        global: &[Binding],
+        global: &[(&'static str, Vec<Binding>)],
         panel: Option<(&str, &[Binding])>,
         theme: &crate::theme::Theme,
     ) -> Vec<Line<'static>> {
         let key_style = Style::default().fg(theme.key).add_modifier(Modifier::BOLD);
         let muted = Style::default().fg(theme.muted);
 
-        let section = |title: &str| {
-            Line::from(Span::styled(
+        // Bindings are grouped by the panel they belong to, so it is always
+        // clear which panel a key acts on.
+        let sections: Vec<(&str, Vec<HelpEntry>)> = global
+            .iter()
+            .map(|(title, keys)| (*title, keys.as_slice()))
+            .chain(panel)
+            .filter(|(_, keys)| !keys.is_empty())
+            .map(|(title, keys)| (title, help_entries(keys)))
+            .collect();
+
+        // Sized to the widest key on show rather than to a constant. The
+        // constant was 12, the width of the longest key the program had, so
+        // `q` was followed by eleven spaces in every overlay ever drawn and the
+        // actions began a third of the way across a 46-cell popup.
+        // `help_entries` caps it.
+        let key_column = sections
+            .iter()
+            .flat_map(|(_, entries)| entries)
+            .flat_map(|(keys, _)| keys)
+            .map(|key| crate::grid::display_width(key))
+            .max()
+            .unwrap_or(1);
+
+        let mut lines = Vec::new();
+        for (title, entries) in &sections {
+            if !lines.is_empty() {
+                lines.push(Line::from(""));
+            }
+            lines.push(Line::from(Span::styled(
                 crate::glyphs::utility(title),
                 Style::default()
                     .fg(theme.label)
                     .add_modifier(Modifier::BOLD),
-            ))
-        };
-
-        let panel_keys: &[Binding] = panel.map_or(&[], |(_, keys)| keys);
-        // Sized to the widest key on show rather than to a constant. The
-        // constant was 12, the width of the longest key the program had, so
-        // `q` was followed by eleven spaces in every overlay ever drawn and the
-        // actions began a third of the way across a 46-cell popup. Still capped,
-        // at the shell's own widest, `Alt+Shift+←→↑↓`: a plugin names its own keys, and one long enough to push the
-        // actions off the edge would be a plugin deciding how this dialog is
-        // laid out.
-        let key_column = global
-            .iter()
-            .chain(panel_keys)
-            .map(|binding| crate::grid::display_width(&binding.key).min(14))
-            .max()
-            .unwrap_or(1);
-        let entry = |binding: &Binding| {
-            let key = crate::grid::truncate(&binding.key, key_column);
-            let padding = " ".repeat(key_column.saturating_sub(crate::grid::display_width(&key)));
-            Line::from(vec![
-                Span::styled(format!("  {key}{padding}  "), key_style),
-                Span::styled(binding.action.to_string(), muted),
-            ])
-        };
-
-        let mut lines = vec![section("global")];
-        lines.extend(global.iter().map(entry));
-
-        // Bindings are grouped by the panel they belong to, so it is always
-        // clear which panel a key acts on.
-        if let Some((title, keys)) = panel.filter(|(_, keys)| !keys.is_empty()) {
-            lines.push(Line::from(""));
-            lines.push(section(title));
-            lines.extend(keys.iter().map(entry));
+            )));
+            for (keys, action) in entries {
+                for (row, key) in keys.iter().enumerate() {
+                    let padding =
+                        " ".repeat(key_column.saturating_sub(crate::grid::display_width(key)));
+                    let mut spans = vec![Span::styled(format!("  {key}{padding}  "), key_style)];
+                    // Said once, beside the first of the keys that do it.
+                    if row == 0 {
+                        spans.push(Span::styled((*action).to_string(), muted));
+                    }
+                    lines.push(Line::from(spans));
+                }
+            }
         }
         lines
     }
@@ -2198,7 +2204,7 @@ impl App {
 
         let panel_title = self.slots.get(self.focus).map(|slot| slot.panel.title());
         let lines = Self::help_lines(
-            self.keymap.bindings(),
+            self.keymap.help_sections(),
             self.slots
                 .get(self.focus)
                 .zip(panel_title.as_deref())
@@ -2367,6 +2373,45 @@ impl App {
         )]);
         crate::grid::assemble(parts, width)
     }
+}
+
+/// The widest a key may be in the help overlay: the shell's own widest,
+/// `Alt+Shift+←→↑↓`. A plugin names its own keys, and one long enough to push
+/// the actions off the edge would be a plugin deciding how the overlay is laid
+/// out.
+const HELP_KEY_WIDTH: usize = 14;
+
+/// One action in the help overlay: the rows its keys take, and what they do.
+type HelpEntry<'a> = (Vec<String>, &'a str);
+
+/// `bindings` as the help overlay lists them: one entry per action, however
+/// many keys it has, as the rows its keys take and what they do.
+///
+/// Two keys for one thing were two rows saying the same words, which reads as
+/// two things. They share a row, `q or Ctrl+C`, when they fit in
+/// [`HELP_KEY_WIDTH`]. When they do not, the row ends in `or` and the next key
+/// goes under it.
+fn help_entries(bindings: &[Binding]) -> Vec<HelpEntry<'_>> {
+    let mut entries: Vec<HelpEntry> = Vec::new();
+    for binding in bindings {
+        let key = crate::grid::truncate(&binding.key, HELP_KEY_WIDTH);
+        let Some((rows, _)) = entries
+            .iter_mut()
+            .find(|(_, action)| *action == binding.action)
+        else {
+            entries.push((vec![key], &binding.action));
+            continue;
+        };
+        let last = rows.last_mut().expect("an entry starts with a key");
+        last.push_str(" or");
+        let joined = format!("{last} {key}");
+        if crate::grid::display_width(&joined) <= HELP_KEY_WIDTH {
+            *last = joined;
+        } else {
+            rows.push(key);
+        }
+    }
+    entries
 }
 
 #[cfg(test)]
@@ -3231,6 +3276,27 @@ mod tests {
             widest + 2,
             "the action starts one column past the widest key plus its gap: {row:?}"
         );
+    }
+
+    /// Two resize rows with `focus back` between them read as two features.
+    #[test]
+    fn the_help_overlay_says_each_shell_action_once() {
+        let mut app = App::new(config_with(&["clocks"])).unwrap();
+        app.handle_key(KeyEvent::from(KeyCode::Char('?')));
+        let mut rows = drawn(&mut app, 120, 60);
+        rows.pop(); // the status bar, which names some of the same keys
+        let at = |text: &str| {
+            let found: Vec<usize> = (0..rows.len())
+                .filter(|&row| rows[row].contains(text))
+                .collect();
+            assert_eq!(found.len(), 1, "`{text}` is on rows {found:?}");
+            found[0]
+        };
+        assert_eq!(at("Shift+Tab"), at(" Tab ") + 1);
+        assert!(rows[at("Ctrl+←→↑↓ or")].contains("resize"));
+        assert_eq!(at("Alt+Shift+←→↑↓"), at("Ctrl+←→↑↓ or") + 1);
+        assert!(!rows[at("Alt+Shift+←→↑↓")].contains("resize"));
+        assert!(rows[at("q or Ctrl+C")].contains("quit"));
     }
 
     /// Two list panels with their files in a scratch directory, so nothing a
