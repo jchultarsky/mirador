@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **More ways to resize a panel, for when something else takes `Ctrl+←→↑↓`.**
+  macOS uses those for Mission Control and Spaces. `Alt+Shift+←→↑↓`
+  (Option+Shift on a Mac) now resize too, and in arrange mode (`m`) the plain
+  keys `<` `>` make a panel narrower and wider and `-` `+` shorter and taller,
+  which works in any terminal or multiplexer. `Ctrl+←→↑↓` are unchanged. If
+  your config already gives one of the new keys to something else, it keeps
+  it. An external panel that claimed `Alt+Shift` with an arrow no longer
+  receives it while it is not capturing input.
+
+### Changed
+
+- **Arrange mode's legend shows its own resize keys**, `< > - +`, in place of
+  `Ctrl+←→↑↓`, which still work there.
+
+### Fixed
+
+- **The README's advice for moving the resize keys on a Mac failed inside
+  Zellij**, which takes both Alt+arrows and Alt+`h`/`j`/`k`/`l`. It now says
+  which program takes which keys.
+
 ## [1.24.0] - 2026-12-16
 
 ### Added

@@ -432,6 +432,10 @@ the host will not honour. In an explicit capture state the ordinary keys are
 suspended just as they are for a built-in editor; `Ctrl+C` remains reserved
 without exception.
 
+Mirador also resizes with `Alt+Shift+←→↑↓` by default, and a reader can move
+the resize keys to other chords. A passive claim on one of those is accepted,
+but the shell reads the key first, so it is not delivered.
+
 After Mirador accepts a named key from a passive panel, it conservatively
 captures subsequent keyboard input for three of that panel's refresh intervals,
 clamped to at least 100 ms and at most one second. This closes the asynchronous

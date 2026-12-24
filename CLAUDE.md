@@ -885,6 +885,17 @@ Alt. On a Mac, iTerm2 sends Option+arrows as Alt+arrows; Terminal.app sends no
 Option, Ctrl+Shift or Ctrl+Option arrow intact, and with "Use Option as Meta
 key" on it turns Option+↑/↓ into a real `Esc` plus two typed characters.
 
+**There are two sets of resize keys, and plain ones in arrange mode, because no
+chord is free everywhere.** Measured inside Zellij 0.46 on a Mac: macOS takes
+Ctrl+arrows, Zellij takes Alt+arrows and Alt+`h`/`j`/`k`/`l`, and both pass
+Alt+Shift+arrows. Windows Terminal and kitty take Alt+Shift+arrows and
+Ctrl+Shift+arrows, GNOME Ctrl+Alt+←/→. Only a plain key always arrives, and a
+plain key needs a mode.
+
+**A default key added to a table people already write must give way**, or a
+config that worked is refused for binding it twice. `LATE_DEFAULTS` in
+`keymap.rs` lists them; add to it with any new default.
+
 ## Compatibility is a promise
 
 1.0 promised three things: **your config keeps working, your data files keep
