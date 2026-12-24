@@ -77,8 +77,8 @@ version in the user agent.
 
 ### What it runs
 
-mirador starts a program only when your configuration names it or you run
-`mirador --update`, and always directly rather than through a shell. On
+mirador starts a program only when your configuration names it, your layout
+places the panel that runs it, or you run `mirador --update`, and always directly rather than through a shell. On
 Windows, a program that is a `.bat` or `.cmd` script is run by `cmd.exe`,
 which is how Windows runs scripts; Rust escapes its arguments for that.
 
@@ -87,6 +87,11 @@ which is how Windows runs scripts; Rust escapes its arguments for that.
   its last argument. mirador hands it only `http` and `https` links, and
   refuses to hand one to `cmd` or PowerShell, which would read the link as a
   command line.
+- The AI limits panel, only while it is in your layout: `claude` and `codex` if
+  they are installed (on macOS, `codex` can be the ChatGPT app's own copy), and
+  each entry in `[limits].commands`. mirador reads what
+  they print and no credentials. Each is stopped after 30 seconds, and at most
+  1 MiB of its output is read.
 - Each `[[plugins]]` entry: an external panel running as its own process and
   talking to mirador over the protocol in
   [docs/plugin-protocol.md](docs/plugin-protocol.md). A plugin runs with your

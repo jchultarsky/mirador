@@ -41,8 +41,9 @@ pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
-    CpuConfig, DiskConfig, HostConfig, MemoryConfig, NetworkConfig, NewsConfig, NotesConfig,
-    PomodoroConfig, StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
+    CpuConfig, DiskConfig, HostConfig, LimitsConfig, MemoryConfig, NetworkConfig, NewsConfig,
+    NotesConfig, PomodoroConfig, StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig,
+    WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -99,6 +100,7 @@ pub struct Config {
     pub battery: BatteryConfig,
     pub temperature: TemperatureConfig,
     pub host: HostConfig,
+    pub limits: LimitsConfig,
     /// The shell's keys, where the reader has moved them. See [`crate::keymap`].
     pub keys: crate::keymap::KeysConfig,
     /// Arrange mode, whose only settings are its keys.
@@ -501,6 +503,26 @@ impl Config {
     /// over for its default is refused here instead of starting the dashboard
     /// wrong without a word.
     fn validate_words(&self) -> Result<()> {
+        for source in &self.limits.sources {
+            if !crate::limits::Source::NAMES.contains(&source.as_str()) {
+                return Err(not_one_of(
+                    "[limits].sources",
+                    source,
+                    &crate::limits::Source::NAMES,
+                ));
+            }
+        }
+        for entry in &self.limits.commands {
+            if entry.name.trim().is_empty() {
+                anyhow::bail!("an entry in [limits].commands has no `name` to show it under.");
+            }
+            if entry.command.first().is_none_or(|p| p.trim().is_empty()) {
+                anyhow::bail!(
+                    "`{}` in [limits].commands has no program; `command` must be a non-empty array.",
+                    entry.name
+                );
+            }
+        }
         if !WeatherConfig::UNITS.contains(&self.weather.units.as_str()) {
             return Err(not_one_of(
                 "[weather].units",
@@ -1242,6 +1264,11 @@ mod tests {
                 "host",
                 "answers \"which machine is this?\", which only somebody with \
                  mirador open on several is asking",
+            ),
+            (
+                "limits",
+                "runs the reader's own AI tools to ask them, which placing the \
+                 panel is the permission for, and is empty without one",
             ),
         ];
         let layout = Layout::default();
