@@ -60,9 +60,9 @@ check_for_updates = false
 # not cell counts, so the proportions hold at any terminal size.
 #
 # Available widgets: clocks, weather, todo, notes, stocks, calendar, agenda,
-# pomodoro, watchlog, news, cpu, memory, disk, network, battery, temperature,
-# host, limits, calculator — plus the id of any external panel declared under
-# "External panels" below
+# pomodoro, watchlog, news, cpu, memory, gpu, disk, network, battery,
+# temperature, host, limits, calculator — plus the id of any external panel
+# declared under "External panels" below
 # ---------------------------------------------------------------------------
 [layout]
 rows = [
@@ -614,6 +614,22 @@ show_swap   = true
 # The panel's own keys, written as under [keys] at the end of this file.
 [memory.keys]
 # swap = "s"
+
+# ---------------------------------------------------------------------------
+# GPU
+#
+# How busy the GPU is, a moving chart of it, and the memory it holds. A local
+# AI model shows here and hardly at all under CPU: the load says whether it is
+# working, the memory whether it is still loaded. Not in the default layout;
+# `w` switches it on.
+#
+# It reads any Mac whose graphics driver reports a load, AMD cards on Linux, and
+# NVIDIA cards on Linux and Windows through the driver's own nvidia-smi.
+# ---------------------------------------------------------------------------
+[gpu]
+history     = 120             # a floor, not a cap — see the note under [cpu]
+sample_secs = 2
+show_memory = true
 
 # ---------------------------------------------------------------------------
 # Disk

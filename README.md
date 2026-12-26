@@ -220,7 +220,7 @@ mirador
 ```
 
 On first run it writes a commented config file, lays out fourteen of the
-nineteen panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
+twenty panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
 examples are ordinary entries — they explain the keys and then you delete them
 with `d`. They are seeded only when there is no file yet, so once you clear
 them they stay cleared.
@@ -313,6 +313,7 @@ widget mirador has and which of them your layout places:
 │    ■ news                            │
 │    ■ cpu                             │
 │    ■ memory                          │
+│    □ gpu                             │
 │    □ disk                            │
 │    ■ network                         │
 │    □ battery                         │
@@ -364,7 +365,7 @@ overwritten, so resetting twice still leaves the first one recoverable.
 
 ## The panels
 
-Nineteen widgets, each answering one question. Put the ones you want in the
+Twenty widgets, each answering one question. Put the ones you want in the
 layout and drop the rest — a widget your layout leaves out is never built, and
 nothing will nag you about it.
 
@@ -847,6 +848,32 @@ changes, not merely because time passed.
 Every buffer grows to fill its panel, so `history` is a floor on what is kept
 rather than a cap on what a wider panel can draw.
 
+### GPU
+
+Is the GPU doing anything? The CPU panel cannot say: a model running on your own
+machine can hold the GPU at 99% while the processor looks idle. This is the same
+readout and graph for the GPU, with the memory it holds underneath. For a local
+model the two answer different questions: the load says whether it is working,
+and the memory whether it is still loaded.
+
+| Where | How it is read |
+| --- | --- |
+| macOS | `ioreg`, which comes with the system. No `sudo` |
+| Linux, AMD | The `amdgpu` driver's files in `/sys` |
+| Linux and Windows, NVIDIA | `nvidia-smi`, which comes with the driver |
+
+On Apple silicon the GPU shares the machine's memory, so the total is all of it.
+With more than one GPU, the load is the busiest one's and the memory is all of
+theirs together. Where nothing can be read, such as an Intel GPU on Linux or
+Windows, the panel says so rather than showing 0%.
+
+It has been run on Apple silicon only. The others follow the drivers' own
+documentation, so [a report](https://github.com/jchultarsky/mirador/issues) of
+what yours shows is welcome.
+
+Also **not in the default layout**: many machines have no GPU it can read. Press
+`w` and switch it on.
+
 ### Battery
 
 For laptops. A battery, drawn: a rounded cell with its terminal, filled to the
@@ -1312,6 +1339,7 @@ rather than failing quietly.
 | `calculator` | Type a sum, press Enter; an adding machine's tape of what you worked out |
 | `cpu` | Average utilisation, a moving chart, and per-core meters |
 | `memory` | Memory in use, a moving chart, and a swap meter |
+| `gpu` | How busy the GPU is, a moving chart, and the memory it holds — where the driver reports them; not placed by default |
 | `disk` | Every volume that can fill up: how full, what is free, a meter and I/O graphs per device; not placed by default |
 | `network` | Receive and transmit rates as moving charts |
 | `battery` | Charge, which way it is going, and how long that gives you — laptops; not placed by default |

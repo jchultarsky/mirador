@@ -41,9 +41,9 @@ pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
-    CpuConfig, DiskConfig, HostConfig, LimitsConfig, MemoryConfig, NetworkConfig, NewsConfig,
-    NotesConfig, PomodoroConfig, StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig,
-    WeatherConfig,
+    CpuConfig, DiskConfig, GpuConfig, HostConfig, LimitsConfig, MemoryConfig, NetworkConfig,
+    NewsConfig, NotesConfig, PomodoroConfig, StocksConfig, TemperatureConfig, TodoConfig,
+    WatchlogConfig, WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -95,6 +95,7 @@ pub struct Config {
     pub calculator: CalculatorConfig,
     pub cpu: CpuConfig,
     pub memory: MemoryConfig,
+    pub gpu: GpuConfig,
     pub disk: DiskConfig,
     pub network: NetworkConfig,
     pub battery: BatteryConfig,
@@ -1253,6 +1254,11 @@ mod tests {
                 "reads what the platform reports, which on Windows is at most one \
                  ACPI zone many machines lack, on NetBSD nothing yet, and in most \
                  VMs and containers nothing",
+            ),
+            (
+                "gpu",
+                "many machines have no GPU that can be read, and like `disk` it \
+                 would be a sixth panel in the instrument row",
             ),
             (
                 "disk",

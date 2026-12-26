@@ -1,7 +1,7 @@
 //! The rolling sample history behind every braille graph — cpu, memory,
-//! temperature, network and disk.
+//! gpu, temperature, network and disk.
 //!
-//! All five keep the same shape of buffer under the same rule, and the first
+//! All six keep the same shape of buffer under the same rule, and the first
 //! two had their own copy of it before this module. The rule is the part
 //! worth naming: the configured history is a **floor, not a ceiling**.
 

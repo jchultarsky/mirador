@@ -16,6 +16,7 @@ mod feed;
 mod fetch;
 mod frame;
 mod glyphs;
+mod gpu;
 mod grid;
 mod ical;
 mod keymap;

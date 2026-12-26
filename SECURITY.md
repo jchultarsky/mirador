@@ -92,6 +92,9 @@ which is how Windows runs scripts; Rust escapes its arguments for that.
   each entry in `[limits].commands`. mirador reads what
   they print and no credentials. Each is stopped after 30 seconds, and at most
   1 MiB of its output is read.
+- The GPU panel, only while it is in your layout: `/usr/sbin/ioreg` on macOS,
+  and `nvidia-smi` elsewhere if it is installed. The same limits on time and
+  output apply.
 - Each `[[plugins]]` entry: an external panel running as its own process and
   talking to mirador over the protocol in
   [docs/plugin-protocol.md](docs/plugin-protocol.md). A plugin runs with your

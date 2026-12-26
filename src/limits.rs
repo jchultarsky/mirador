@@ -501,7 +501,7 @@ fn window_name(minutes: u32) -> String {
 
 /// Text somebody else wrote, made safe to hold and draw: one line, no control
 /// characters, and no longer than anything here has a use for.
-fn tidy(text: &str) -> String {
+pub(crate) fn tidy(text: &str) -> String {
     let words: Vec<&str> = crate::feed::clip(text, MAX_TEXT * 4)
         .split(|c: char| c.is_whitespace() || c.is_control())
         .filter(|word| !word.is_empty())
@@ -511,7 +511,7 @@ fn tidy(text: &str) -> String {
 
 /// A child process being asked a question: bounded in time and in output, and
 /// gone when this is dropped.
-struct Process<'a> {
+pub(crate) struct Process<'a> {
     child: Child,
     stdin: Option<ChildStdin>,
     lines: Receiver<Vec<u8>>,
@@ -524,7 +524,7 @@ impl<'a> Process<'a> {
     /// it in the temporary directory, so a built-in source does not pick up
     /// the project settings of wherever mirador was started; a command from
     /// the config stays put, since it may be a relative path.
-    fn start<S: AsRef<std::ffi::OsStr>>(
+    pub(crate) fn start<S: AsRef<std::ffi::OsStr>>(
         program: &str,
         args: &[S],
         elsewhere: bool,
@@ -585,7 +585,7 @@ impl<'a> Process<'a> {
     }
 
     /// The next line of output, or `None` once there is no more.
-    fn line(&mut self) -> Result<Option<String>, Failure> {
+    pub(crate) fn line(&mut self) -> Result<Option<String>, Failure> {
         loop {
             if self.stop.load(Ordering::Relaxed) {
                 return Err(Failure::Stopped);
