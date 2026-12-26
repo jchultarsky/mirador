@@ -478,6 +478,28 @@ impl Default for MemoryConfig {
     }
 }
 
+/// GPU panel settings.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GpuConfig {
+    /// Number of samples retained in the moving chart — a floor, as for `cpu`.
+    pub history: usize,
+    /// Seconds between readings.
+    pub sample_secs: u64,
+    /// Draw the GPU's memory under the graph, where the driver reports it.
+    pub show_memory: bool,
+}
+
+impl Default for GpuConfig {
+    fn default() -> Self {
+        Self {
+            history: 120,
+            sample_secs: 2,
+            show_memory: true,
+        }
+    }
+}
+
 /// Watch log settings. It has none of its own but its keys.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]

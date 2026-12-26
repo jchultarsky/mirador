@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A GPU panel**, `gpu`: how busy the GPU is, its history, and the memory it
+  holds, so a local AI model shows even while the CPU looks idle. It reads Macs,
+  AMD cards on Linux, and NVIDIA cards on Linux and Windows, and says so where
+  there is nothing it can read. It has been run on Apple silicon only. It is not
+  in the default layout, so press `w` to switch it on.
+
 ## [1.25.1] - 2026-12-24
 
 ### Changed

@@ -1,9 +1,9 @@
 //! The sleep between two rounds of a background fetch.
 //!
-//! Only the wait is shared. Six panels run a loop on a thread of their own —
+//! Only the wait is shared. Seven panels run a loop on a thread of their own —
 //! weather, stocks and news fetch over the network, the agenda re-reads a
-//! file, disk re-reads its volumes, and AI limits asks a program — and from a distance the loops look
-//! alike: a thread, an `Arc<Mutex<_>>` of results, an `AtomicBool` to stop it.
+//! file, disk re-reads its volumes, and AI limits and gpu each ask a program —
+//! and from a distance the loops look alike: a thread, an `Arc<Mutex<_>>` of results, an `AtomicBool` to stop it.
 //! Past the skeleton they agree on very little. Stocks reads its *work list*
 //! from the shared request and staggers its symbols; weather carries a
 //! resolved location across rounds; news interleaves its feeds; the agenda
@@ -12,7 +12,7 @@
 //! refresh. A shared loop would take all of that as parameters, at which point
 //! the parameter list is the abstraction.
 //!
-//! The wait is different. It is the same few lines in all six, and the
+//! The wait is different. It is the same few lines in all seven, and the
 //! mistake it is easy to make — checking the stop flag after the sleep instead
 //! of before, or not at all — costs the user a hang on quit rather than a
 //! wrong number on screen.
@@ -41,8 +41,8 @@ pub enum Wake {
 /// Sliced rather than a single `sleep`, so a manual refresh does not wait out
 /// the full interval and quitting does not wait out anything.
 ///
-/// A condvar would wake on the instant instead of within a slice, and with seven
-/// waits in six loops it is still not worth having. Every flag would need a
+/// A condvar would wake on the instant instead of within a slice, and with eight
+/// waits in seven loops it is still not worth having. Every flag would need a
 /// mutex and a condvar beside it and a `notify` at each of its setters, the
 /// stop flag included, which is set from `Drop` — and a setter that forgot the
 /// `notify` would fail as the slices never can, by sleeping out the interval.

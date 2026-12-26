@@ -171,6 +171,7 @@ upgrade.rs   `--update`: hands an installer copy to `mirador-update` and a
 watch.rs     the watch log's events and the rule that decides what is one
 limits.rs    AI plan limits: asks Claude Code, Codex or a named command, each
              already signed in, bounded in time and output
+gpu.rs       GPU load and memory: `ioreg` on macOS, amdgpu's files, nvidia-smi
 feed.rs      enough RSS for a headline; quick-xml, unlike ical.rs — see below
 task.rs      task model + TOML store
 note.rs      note model + TOML store
@@ -198,8 +199,8 @@ docs.rs      the guard on *this file* — cited tests, version, paths, and that
              `include_str!` at compile time is the other route, and
              `repo_text` lists who takes it
 widgets/     clocks, weather, todo, notes, stocks, calendar, agenda,
-             pomodoro, watchlog, news, cpu, memory, disk, network, battery,
-             temperature, host, limits, calculator
+             pomodoro, watchlog, news, cpu, memory, gpu, disk, network,
+             battery, temperature, host, limits, calculator
 ```
 
 `Panel` has two input hooks. `handle_key` goes to the *focused* panel;
@@ -304,7 +305,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 620 of them, including the ones mirador
+    trip through `toml` discards all 631 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.
@@ -464,10 +465,11 @@ plugin and would never be a widget here; a terminal is refused in both places.
   *reaching* rather than reading; the alternative is `bc` in another shell.
 - **Battery, temperature, host and AI limits:** asked for by name; see below.
 
-**Five widgets are not in the default layout**, each excused by name with a
+**Six widgets are not in the default layout**, each excused by name with a
 reason in `the_default_layout_places_every_widget`: `battery` (a desktop would
 open on `No battery`), `temperature` (many platforms report nothing), `disk`
-(no room for a sixth panel in the instrument row at 120 columns), `host`
+(no room for a sixth panel in the instrument row at 120 columns), `gpu`
+(the same, and many machines have none that can be read), `host`
 (useful only with mirador open on several machines) and `limits` (it runs the
 reader's own AI tools, and placing it is the permission).
 
@@ -543,6 +545,21 @@ has checked it on macOS and Windows; Linux and the BSDs are unseen.
 **Memory** is `cpu` with a different sample and *the same gradient*, on
 purpose: a `memory_gradient` key would be a line in every theme for a
 distinction nobody would see.
+
+**GPU.** The owner asked, because the cpu panel looked idle while a local model
+ran. Measured on an M5 Max on 2026-12-25 with a 19 GB model under Ollama: load
+96 to 99% while it answered and 0% after, memory 20 GB until it was unloaded and
+under 1 GB then. So load means *working* and memory means *loaded*, and the panel
+shows both.
+
+- `In use system memory` is the figure to show. `Alloc system memory` read 11 GB
+  with no model loaded.
+- **A missing load is never zero.** The driver's keys vary, and "idle" and
+  "cannot tell" are the two answers the panel exists to separate. A failed
+  reading replaces the last good one for the same reason.
+- `ioreg` is a process, about 15 ms a reading, because `IOKit` needs `unsafe`.
+- AMD, NVIDIA and Intel Macs are written from documentation and have not been
+  run.
 
 **Rejected:**
 

@@ -11,6 +11,7 @@ pub mod calendar;
 pub mod clocks;
 pub mod cpu;
 pub mod disk;
+pub mod gpu;
 pub mod host;
 pub mod limits;
 pub mod memory;
@@ -43,6 +44,7 @@ pub const WIDGET_NAMES: &[&str] = &[
     "news",
     "cpu",
     "memory",
+    "gpu",
     "disk",
     "network",
     "battery",
@@ -67,9 +69,9 @@ pub struct KeyScope {
 }
 
 /// Every panel whose keys can be moved, in the order the key map lists them
-/// — the order they appear in the shipped config. The calculator, battery and
-/// network panels are not here: the calculator's keys are the digits and
-/// operators you type, and the other two have no keys.
+/// — the order they appear in the shipped config. The calculator, battery,
+/// network and gpu panels are not here: the calculator's keys are the digits
+/// and operators you type, and the other three have no keys.
 pub const KEY_SCOPES: &[KeyScope] = &[
     KeyScope {
         widget: "clocks",
@@ -219,6 +221,7 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
         "pomodoro" => Box::new(pomodoro::PomodoroPanel::new(config.pomodoro.clone())),
         "cpu" => Box::new(cpu::CpuPanel::new(config.cpu.clone())),
         "memory" => Box::new(memory::MemoryPanel::new(config.memory.clone())),
+        "gpu" => Box::new(gpu::GpuPanel::new(config.gpu.clone())),
         "disk" => Box::new(disk::DiskPanel::new(config.disk.clone())),
         "network" => Box::new(network::NetworkPanel::new(config.network.clone())),
         "battery" => Box::new(battery::BatteryPanel::new(config.battery.clone())),
@@ -593,6 +596,7 @@ mod tests {
                     17_179_869_184,
                 )),
             ),
+            ("gpu", Box::new(gpu::GpuPanel::canned(config.gpu.clone()))),
             (
                 "disk",
                 Box::new(disk::DiskPanel::canned(config.disk.clone())),

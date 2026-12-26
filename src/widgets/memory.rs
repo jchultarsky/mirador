@@ -64,7 +64,7 @@ impl Reading {
 
 /// Bytes as gibibytes to one decimal, which is how memory is sold and how
 /// every other monitor states it.
-fn gib(bytes: u64) -> String {
+pub(crate) fn gib(bytes: u64) -> String {
     format!("{:.1}", bytes as f64 / 1_073_741_824.0)
 }
 

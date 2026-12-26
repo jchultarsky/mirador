@@ -110,7 +110,7 @@ fn readme() -> String {
 /// The number a word in the README spells, `one` to `twenty` or in digits.
 ///
 /// Twenty is as far as a count of widgets is going to need: the dashboard has
-/// nineteen, and a sentence that has to spell out twenty-one can grow this.
+/// twenty, and a sentence that has to spell out twenty-one can grow this.
 fn spelled_number(word: &str) -> Option<usize> {
     const WORDS: [&str; 20] = [
         "one",
