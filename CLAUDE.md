@@ -1029,7 +1029,7 @@ implementing what an old issue says.
 
 ## Releasing
 
-- **`1.25.1` is released**, on GitHub with binaries for macOS arm64 and x86-64,
+- **`1.26.0` is released**, on GitHub with binaries for macOS arm64 and x86-64,
   Linux x86-64 and aarch64, and Windows x86-64, and on crates.io. A test holds
   this line to `Cargo.toml`. What each release carried is in `CHANGELOG.md`.
 
