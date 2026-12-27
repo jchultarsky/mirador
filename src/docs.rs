@@ -135,6 +135,13 @@ fn spelled_number(word: &str) -> Option<usize> {
         "twenty",
     ];
     let word = word.trim_matches(|c: char| !c.is_alphanumeric());
+    // A hyphenated compound like "twenty-one" is the sum of its parts, so a
+    // count past twenty can be spelled the way the prose spells it.
+    if let Some((tens, ones)) = word.split_once('-') {
+        let tens = WORDS.iter().position(|s| s.eq_ignore_ascii_case(tens))? + 1;
+        let ones = WORDS.iter().position(|s| s.eq_ignore_ascii_case(ones))? + 1;
+        return Some(tens + ones);
+    }
     WORDS
         .iter()
         .position(|spelled| spelled.eq_ignore_ascii_case(word))

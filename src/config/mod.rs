@@ -42,8 +42,8 @@ pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
     CpuConfig, DiskConfig, GpuConfig, HostConfig, LimitsConfig, MemoryConfig, NetworkConfig,
-    NewsConfig, NotesConfig, PomodoroConfig, StocksConfig, TemperatureConfig, TodoConfig,
-    WatchlogConfig, WeatherConfig,
+    NewsConfig, NotesConfig, PomodoroConfig, SkyConfig, StocksConfig, TemperatureConfig,
+    TodoConfig, WatchlogConfig, WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -84,6 +84,7 @@ pub struct Config {
     pub layout: Layout,
     pub clocks: ClocksConfig,
     pub weather: WeatherConfig,
+    pub sky: SkyConfig,
     pub todo: TodoConfig,
     pub notes: NotesConfig,
     pub stocks: StocksConfig,
@@ -1275,6 +1276,12 @@ mod tests {
                 "limits",
                 "runs the reader's own AI tools to ask them, which placing the \
                  panel is the permission for, and is empty without one",
+            ),
+            (
+                "sky",
+                "the sun's rise and set need a latitude and longitude the reader \
+                 has to type, and a first run would show the moon alone; `w` \
+                 places it",
             ),
         ];
         let layout = Layout::default();

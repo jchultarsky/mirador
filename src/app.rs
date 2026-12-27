@@ -3490,13 +3490,14 @@ mod tests {
         app.write_layout_to(path.clone());
         app.handle_key(KeyEvent::from(KeyCode::Char('w')));
         assert!(app.picker.is_some(), "`w` opens the picker");
-        // Down to `calendar` — sixth in `widget_names` — and switch it off.
-        for _ in 0..5 {
+        // Down to `calendar` — seventh in `widget_names`, `sky` having been
+        // placed beside `weather` — and switch it off.
+        for _ in 0..6 {
             app.handle_key(KeyEvent::from(KeyCode::Down));
         }
         assert_eq!(
             app.picker.as_ref().map(crate::picker::Picker::selected),
-            Some(5)
+            Some(6)
         );
         app.handle_key(KeyEvent::from(KeyCode::Char(' ')));
         app.handle_key(KeyEvent::from(KeyCode::Esc));
@@ -3518,7 +3519,7 @@ mod tests {
         let mut app = App::new(config).unwrap();
         app.write_layout_to(other.clone());
         app.handle_key(KeyEvent::from(KeyCode::Char('w')));
-        for _ in 0..5 {
+        for _ in 0..6 {
             app.handle_key(KeyEvent::from(KeyCode::Down));
         }
         app.handle_key(KeyEvent::from(KeyCode::Char(' ')));

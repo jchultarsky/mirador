@@ -220,7 +220,7 @@ mirador
 ```
 
 On first run it writes a commented config file, lays out fourteen of the
-twenty panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
+twenty-one panels (`w` adds the rest), and seeds the task list and notes with a few examples so nothing starts blank. The
 examples are ordinary entries — they explain the keys and then you delete them
 with `d`. They are seeded only when there is no file yet, so once you clear
 them they stay cleared.
@@ -365,7 +365,7 @@ overwritten, so resetting twice still leaves the first one recoverable.
 
 ## The panels
 
-Twenty widgets, each answering one question. Put the ones you want in the
+Twenty-one widgets, each answering one question. Put the ones you want in the
 layout and drop the rest — a widget your layout leaves out is never built, and
 nothing will nag you about it.
 

@@ -59,8 +59,8 @@ check_for_updates = false
 # The dashboard is a grid of rows. `height` and `width` are relative weights,
 # not cell counts, so the proportions hold at any terminal size.
 #
-# Available widgets: clocks, weather, todo, notes, stocks, calendar, agenda,
-# pomodoro, watchlog, news, cpu, memory, gpu, disk, network, battery,
+# Available widgets: clocks, weather, sky, todo, notes, stocks, calendar,
+# agenda, pomodoro, watchlog, news, cpu, memory, gpu, disk, network, battery,
 # temperature, host, limits, calculator — plus the id of any external panel
 # declared under "External panels" below
 # ---------------------------------------------------------------------------
@@ -275,6 +275,19 @@ refresh_minutes = 30
 # refresh  = "r"
 # units    = "u"
 # location = "L"
+
+# ---------------------------------------------------------------------------
+# Sky
+#
+# The moon's phase is computed from the date and needs nothing. The sun's rise,
+# set and the length of the day need a position: set `latitude` and `longitude`
+# (decimal degrees, north and east positive) and they appear; with neither the
+# panel shows the moon and says what is missing. mirador does not geocode a
+# place for you — a coordinate you typed is a coordinate you chose.
+# ---------------------------------------------------------------------------
+[sky]
+# latitude  = 42.3601
+# longitude = -71.0589
 
 # ---------------------------------------------------------------------------
 # To-do list
