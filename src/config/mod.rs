@@ -41,9 +41,9 @@ pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
-    CpuConfig, DiskConfig, GpuConfig, HorizonConfig, HorizonEndpoint, HostConfig, LimitsConfig,
-    MemoryConfig, NetworkConfig, NewsConfig, NotesConfig, PomodoroConfig, SkyConfig, StocksConfig,
-    TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
+    CpuConfig, DiskConfig, GitConfig, GpuConfig, HorizonConfig, HorizonEndpoint, HostConfig,
+    LimitsConfig, MemoryConfig, NetworkConfig, NewsConfig, NotesConfig, PomodoroConfig, SkyConfig,
+    StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -104,6 +104,7 @@ pub struct Config {
     pub host: HostConfig,
     pub limits: LimitsConfig,
     pub horizon: HorizonConfig,
+    pub git: GitConfig,
     /// The shell's keys, where the reader has moved them. See [`crate::keymap`].
     pub keys: crate::keymap::KeysConfig,
     /// Arrange mode, whose only settings are its keys.
@@ -1303,6 +1304,11 @@ mod tests {
                 "watches endpoints the reader names, and every round is a request \
                  they asked for; placing the panel is the permission for it, and \
                  it is empty without any",
+            ),
+            (
+                "git",
+                "it watches a repository the reader has to name by path, and a \
+                 first run would show nothing until one is typed; `w` places it",
             ),
         ];
         let layout = Layout::default();

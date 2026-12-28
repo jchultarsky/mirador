@@ -193,6 +193,31 @@ impl Default for HorizonConfig {
     }
 }
 
+/// Git panel settings.
+///
+/// The panel watches one repository and shows its state at a glance: the
+/// branch, whether the tree is dirty, and how far it is ahead of or behind
+/// its upstream. The repository is named by `path`; with none set the panel
+/// says what is missing rather than guessing one, the same answer sky gives
+/// for a place it was not told.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct GitConfig {
+    /// Path to the repository to watch. `~` is expanded.
+    pub path: Option<PathBuf>,
+    /// Seconds between readings. Thirty is the floor as well as the default.
+    pub refresh_secs: u64,
+}
+
+impl Default for GitConfig {
+    fn default() -> Self {
+        Self {
+            path: None,
+            refresh_secs: 30,
+        }
+    }
+}
+
 /// To-do list settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

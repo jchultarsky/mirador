@@ -11,6 +11,7 @@ pub mod calendar;
 pub mod clocks;
 pub mod cpu;
 pub mod disk;
+pub mod git;
 pub mod gpu;
 pub mod horizon;
 pub mod host;
@@ -56,6 +57,7 @@ pub const WIDGET_NAMES: &[&str] = &[
     "limits",
     "calculator",
     "horizon",
+    "git",
 ];
 
 /// A panel whose keys can be moved, under `[<widget>.keys]` in the config.
@@ -248,6 +250,7 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
                 config.horizon_path()?,
             )?)
         }
+        "git" => Box::new(git::GitPanel::new(config.git.clone())),
         _ => {
             let Some(plugin) = config.plugin(name) else {
                 return Ok(None);
@@ -653,6 +656,9 @@ mod tests {
                     .unwrap(),
                 ),
             ),
+            // The git panel runs `git status` on a thread when a repository is
+            // named; the canned form has a worked-on repository and no thread.
+            ("git", Box::new(git::GitPanel::canned(config.git.clone()))),
         ];
         let listed: Vec<&str> = panels.iter().map(|(name, _)| *name).collect();
         assert_eq!(
