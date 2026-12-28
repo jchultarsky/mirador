@@ -731,6 +731,37 @@ mod tests {
         );
     }
 
+    /// The README's widget table must list every widget the code knows, and
+    /// no widget the code does not know.
+    ///
+    /// It drifted: `sky` reached the code, the shipped config, the architecture
+    /// map and the panel count, but never got a row here, and nothing checked.
+    /// The count above is held to the code, so the two could disagree without
+    /// anything noticing — and did. A reference that quietly omits a widget is
+    /// a reference a reader cannot trust to be complete.
+    #[test]
+    fn the_readme_widgets_table_lists_exactly_the_widgets() {
+        let text = readme();
+        let table = text
+            .split_once("\n### Widgets\n")
+            .and_then(|(_, rest)| rest.split_once("\n### ").map(|(t, _)| t))
+            .expect("the README has a `### Widgets` section");
+        let listed: Vec<&str> = table
+            .lines()
+            .filter_map(|line| line.strip_prefix("| `"))
+            .filter_map(|rest| rest.split('`').next())
+            .collect();
+        let mut expected = crate::widgets::WIDGET_NAMES.to_vec();
+        let mut actual = listed;
+        expected.sort_unstable();
+        actual.sort_unstable();
+        assert_eq!(
+            actual, expected,
+            "the README widgets table and `WIDGET_NAMES` disagree: every \
+             widget needs a row, and the table should list no other"
+        );
+    }
+
     #[test]
     fn key_tokens_split_the_way_both_sides_write_them() {
         let set = |s: &str| key_tokens(s).into_iter().collect::<Vec<_>>();

@@ -1333,6 +1333,7 @@ rather than failing quietly.
 | --- | --- |
 | `clocks` | Any number of world clocks, by IANA timezone |
 | `weather` | Current conditions plus an hour-by-hour forecast |
+| `sky` | The moon's phase, and the sun's rise, set and the length of the day; not placed by default |
 | `todo` | The task list, with full editing |
 | `notes` | Free-form notes: a list of titles and dates above the note you are reading |
 | `stocks` | A watchlist: last price, the day's change, and an intraday sparkline |
