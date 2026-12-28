@@ -198,7 +198,7 @@ docs.rs      the guard on *this file* — cited tests, version, paths, and that
              reads the repository's own files at run time goes through —
              `include_str!` at compile time is the other route, and
              `repo_text` lists who takes it
-widgets/     clocks, weather, todo, notes, stocks, calendar, agenda,
+widgets/     clocks, weather, sky, todo, notes, stocks, calendar, agenda,
              pomodoro, watchlog, news, cpu, memory, gpu, disk, network,
              battery, temperature, host, limits, calculator
 ```
@@ -305,7 +305,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 631 of them, including the ones mirador
+    trip through `toml` discards all 642 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.

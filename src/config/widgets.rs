@@ -131,6 +131,25 @@ impl WeatherConfig {
     pub const UNITS: [&'static str; 2] = ["metric", "imperial"];
 }
 
+/// Sky panel settings: the moon, and the sun's rise, set and the length of the
+/// day.
+///
+/// The moon phase is computed from the date alone and needs nothing. Sunrise,
+/// sunset and day length need a position, so they appear only when both
+/// `latitude` and `longitude` are set; with neither, the panel shows the moon
+/// and says what is missing rather than guessing a place. Deliberately no
+/// geocoding: mirador does not phone home to find out where you are, and a
+/// coordinate you typed is a coordinate you chose.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SkyConfig {
+    /// Latitude in decimal degrees, north positive. With `longitude`, enables
+    /// sunrise, sunset and day length.
+    pub latitude: Option<f64>,
+    /// Longitude in decimal degrees, east positive.
+    pub longitude: Option<f64>,
+}
+
 /// To-do list settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

@@ -19,6 +19,7 @@ pub mod network;
 pub mod news;
 pub mod notes;
 pub mod pomodoro;
+pub mod sky;
 pub mod stocks;
 pub mod temperature;
 pub mod todo;
@@ -34,6 +35,7 @@ use crate::panel::Panel;
 pub const WIDGET_NAMES: &[&str] = &[
     "clocks",
     "weather",
+    "sky",
     "todo",
     "notes",
     "stocks",
@@ -191,6 +193,7 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
             refuse_a_fetch_thread(name)?;
             Box::new(weather::WeatherPanel::new(config.weather.clone()))
         }
+        "sky" => Box::new(sky::SkyPanel::new(config.sky.clone())),
         "todo" => Box::new(todo::TodoPanel::new(
             config.todo.clone(),
             config.todo_path()?,
@@ -551,6 +554,10 @@ mod tests {
                 "weather",
                 Box::new(weather::WeatherPanel::offline(config.weather.clone())),
             ),
+            // The sky computes everything from the clock and a typed
+            // coordinate; there is no thread and nothing to fetch, so `new`
+            // is already the offline form.
+            ("sky", Box::new(sky::SkyPanel::new(config.sky.clone()))),
             (
                 "todo",
                 Box::new(

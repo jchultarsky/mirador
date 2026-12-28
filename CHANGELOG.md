@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A sky panel**, `sky`: the moon's phase, and the sun's rise, set and the
+  length of the day. The moon phase is computed from the date and needs nothing;
+  the sun's rise and set need a position, so they appear only when `latitude`
+  and `longitude` are set, and with neither the panel shows the moon and says
+  what is missing. mirador does not geocode a place for you. It is not in the
+  default layout, so press `w` to switch it on.
+
 ## [1.26.0] - 2026-12-25
 
 ### Added
