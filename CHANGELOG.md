@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository, pushes, or fetches; a reading touches no network. `[git].path`
   names the repository, and with none set the panel says what is missing. It is
   not in the default layout, so press `w` to switch it on.
+- **The clock panel now shows how far through the day, the week and the year you
+  are.** A quiet line under the date reads it as percentages — `day 62% · week
+  40% · year 97%` — and it moves as the day does. The week is counted from
+  Monday, the way ISO 8601 counts it. It is on by default; `[clocks].progress =
+  false` turns it off.
 
 ## [1.26.0] - 2026-12-25
 

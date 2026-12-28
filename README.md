@@ -467,6 +467,11 @@ with them, and `%T`, `%X` and `%r` become their seconds-less selves. With
 12-hour off and the seconds showing, `time_format` is used exactly as you wrote
 it.
 
+Under the date, a quiet line says how far through the day, the week and the year
+you are — `day 62% · week 40% · year 97%` — and it moves as the day does. The
+week starts on Monday, the way ISO 8601 counts it. `[clocks].progress = false`
+turns the line off.
+
 `a` adds a clock and `d` removes the selected one. Adding one opens a list of
 cities; type to narrow it, `↑↓` to choose, `Enter` to add.
 
