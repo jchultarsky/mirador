@@ -200,7 +200,7 @@ docs.rs      the guard on *this file* — cited tests, version, paths, and that
              `repo_text` lists who takes it
 widgets/     clocks, weather, sky, todo, notes, stocks, calendar, agenda,
              pomodoro, watchlog, news, cpu, memory, gpu, disk, network,
-             battery, temperature, host, limits, calculator
+             battery, temperature, host, limits, calculator, horizon
 ```
 
 `Panel` has two input hooks. `handle_key` goes to the *focused* panel;
@@ -305,7 +305,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 642 of them, including the ones mirador
+    trip through `toml` discards all 660 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.
@@ -465,13 +465,15 @@ plugin and would never be a widget here; a terminal is refused in both places.
   *reaching* rather than reading; the alternative is `bc` in another shell.
 - **Battery, temperature, host and AI limits:** asked for by name; see below.
 
-**Six widgets are not in the default layout**, each excused by name with a
+**Eight widgets are not in the default layout**, each excused by name with a
 reason in `the_default_layout_places_every_widget`: `battery` (a desktop would
 open on `No battery`), `temperature` (many platforms report nothing), `disk`
 (no room for a sixth panel in the instrument row at 120 columns), `gpu`
 (the same, and many machines have none that can be read), `host`
-(useful only with mirador open on several machines) and `limits` (it runs the
-reader's own AI tools, and placing it is the permission).
+(useful only with mirador open on several machines), `limits` (it runs the
+reader's own AI tools, and placing it is the permission), `sky` (the sun's rise
+and set need a latitude and longitude the reader types) and `horizon` (it polls
+the endpoints you name, and placing it is the permission).
 
 **Block numerals are for one continuously changing value glanced at across a
 room, and nothing else.** The clock and the pomodoro qualify. The calculator

@@ -365,7 +365,7 @@ overwritten, so resetting twice still leaves the first one recoverable.
 
 ## The panels
 
-Twenty-one widgets, each answering one question. Put the ones you want in the
+Twenty-two widgets, each answering one question. Put the ones you want in the
 layout and drop the rest — a widget your layout leaves out is never built, and
 nothing will nag you about it.
 
@@ -1346,6 +1346,7 @@ rather than failing quietly.
 | `temperature` | The hottest sensor with its history, and every sensor's now and peak — where the platform reports them; not placed by default |
 | `host` | The machine itself: name, system, kernel, model, processor, memory and uptime, beside the system's logo; not placed by default |
 | `limits` | How much of your AI plans' limits is used, how much of their time has gone, and when they reset; not placed by default |
+| `horizon` | Whether the endpoints you name are answering, and how long any that are down have been; not placed by default |
 
 ### External panels (optional)
 

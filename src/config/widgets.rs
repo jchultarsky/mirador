@@ -150,6 +150,49 @@ pub struct SkyConfig {
     pub longitude: Option<f64>,
 }
 
+/// An endpoint the horizon panel watches.
+///
+/// `Serialize` because the live list lives in a data file the panel seeds;
+/// see [`crate::widgets::horizon`]. The same arrangement as [`ClockZone`]:
+/// `[horizon].endpoints` seeds the first run and nothing after it.
+#[derive(Debug, Clone, Deserialize, serde::Serialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct HorizonEndpoint {
+    /// What to call it on the panel's row.
+    pub label: String,
+    /// The URL checked for liveness.
+    pub url: String,
+}
+
+/// Horizon panel settings: whether the endpoints you watch are answering.
+///
+/// Each endpoint is one request per round, so the list is deliberately empty
+/// by default and the panel is not in the default layout: placing it is the
+/// permission for the requests it makes, and the endpoints are yours to name.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HorizonConfig {
+    /// Endpoints used to seed the horizon file on first run only. After that
+    /// the horizon file is the truth, so hand-edits stick.
+    pub endpoints: Vec<HorizonEndpoint>,
+    /// Path to the horizon file. `~` is expanded. Defaults to the data
+    /// directory.
+    pub file: Option<PathBuf>,
+    /// Seconds between rounds. Clamped to a minimum of 30 by the panel: the
+    /// endpoints are yours, but polling them in a burst is not polite.
+    pub refresh_secs: u64,
+}
+
+impl Default for HorizonConfig {
+    fn default() -> Self {
+        Self {
+            endpoints: Vec::new(),
+            file: None,
+            refresh_secs: 30,
+        }
+    }
+}
+
 /// To-do list settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

@@ -41,9 +41,9 @@ pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
-    CpuConfig, DiskConfig, GpuConfig, HostConfig, LimitsConfig, MemoryConfig, NetworkConfig,
-    NewsConfig, NotesConfig, PomodoroConfig, SkyConfig, StocksConfig, TemperatureConfig,
-    TodoConfig, WatchlogConfig, WeatherConfig,
+    CpuConfig, DiskConfig, GpuConfig, HorizonConfig, HorizonEndpoint, HostConfig, LimitsConfig,
+    MemoryConfig, NetworkConfig, NewsConfig, NotesConfig, PomodoroConfig, SkyConfig, StocksConfig,
+    TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -103,6 +103,7 @@ pub struct Config {
     pub temperature: TemperatureConfig,
     pub host: HostConfig,
     pub limits: LimitsConfig,
+    pub horizon: HorizonConfig,
     /// The shell's keys, where the reader has moved them. See [`crate::keymap`].
     pub keys: crate::keymap::KeysConfig,
     /// Arrange mode, whose only settings are its keys.
@@ -609,6 +610,19 @@ impl Config {
         Ok(Self::default_data_dir()?.join("watchlist.toml"))
     }
 
+    /// Resolve the horizon file path, expanding a leading `~`.
+    pub fn horizon_path(&self) -> Result<PathBuf> {
+        match &self.horizon.file {
+            Some(p) => Ok(expand_tilde(p)),
+            None => Self::default_horizon_path(),
+        }
+    }
+
+    /// Where the horizon lives when `[horizon].file` is unset.
+    fn default_horizon_path() -> Result<PathBuf> {
+        Ok(Self::default_data_dir()?.join("horizon.toml"))
+    }
+
     /// Where the world clocks live. Like the watchlist, this is a data file
     /// rather than config, because the panel edits it; `[clocks].zones` seeds
     /// it on a first run and is not read again.
@@ -645,6 +659,7 @@ impl Config {
             Self::default_data_path()?,
             Self::default_notes_path()?,
             Self::default_watchlist_path()?,
+            Self::default_horizon_path()?,
             Self::zones_path()?,
             Self::update_cache_path()?,
         ])
@@ -1282,6 +1297,12 @@ mod tests {
                 "the sun's rise and set need a latitude and longitude the reader \
                  has to type, and a first run would show the moon alone; `w` \
                  places it",
+            ),
+            (
+                "horizon",
+                "watches endpoints the reader names, and every round is a request \
+                 they asked for; placing the panel is the permission for it, and \
+                 it is empty without any",
             ),
         ];
         let layout = Layout::default();
