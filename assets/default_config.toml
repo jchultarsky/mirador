@@ -231,6 +231,7 @@ date_format = "%A %d %B"     # shown under the large clock; empty hides it
 show_offset = true
 show_seconds = true          # seconds beside the big HH:MM and in the table
 twelve_hour = false          # AM/PM clock, and table; `h` switches at runtime
+progress = true              # day/week/year percentages under the date
 zones = [
   { label = "Local",  timezone = "local" },
   { label = "UTC",    timezone = "UTC" },

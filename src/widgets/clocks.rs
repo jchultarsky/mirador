@@ -610,6 +610,34 @@ fn resolve_zone(name: &str) -> Result<TimeZone, String> {
     TimeZone::get(name).map_err(|_| format!("unknown timezone `{name}`"))
 }
 
+/// How far through the day, the week and the year `at` is, as three whole
+/// percentages in `0..=100`.
+///
+/// The day is the local day of `at`; the week is the ISO week, Monday first;
+/// the year is the local calendar year, leap years and all. Each is rounded to
+/// a whole percent — a fraction of a percent is noise at a glance, and the
+/// line is read, not measured.
+fn progress_percents(at: &jiff::ZonedDateTime) -> (u8, u8, u8) {
+    // The day's fraction: seconds since local midnight over a day.
+    let day_seconds =
+        i32::from(at.hour()) * 3600 + i32::from(at.minute()) * 60 + i32::from(at.second());
+    let day = f64::from(day_seconds.max(0)) / 86_400.0;
+
+    // The week's fraction: how far into the ISO week, Monday first, plus the
+    // day's fraction. `to_monday_zero_offset` is 0 on Monday … 6 on Sunday.
+    let week_day = i32::from(at.weekday().to_monday_zero_offset()).max(0);
+    let week = (f64::from(week_day) + day) / 7.0;
+
+    // The year's fraction: the day-of-year (1 on January 1) less the day not
+    // yet begun, plus the day's fraction, over the year's own length.
+    let year_day = u32::try_from(at.day_of_year()).unwrap_or(1).max(1);
+    let year_length = u32::try_from(at.days_in_year()).unwrap_or(365).max(1);
+    let year = (f64::from(year_day - 1) + day) / f64::from(year_length);
+
+    let percent = |fraction: f64| (fraction * 100.0).round().clamp(0.0, 100.0) as u8;
+    (percent(day), percent(week), percent(year))
+}
+
 /// The offset of `other` relative to the primary zone, as `+9h` or `+5h30`.
 ///
 /// Relative offsets answer the question people actually have about a foreign
@@ -708,16 +736,18 @@ impl Panel for ClocksPanel {
     }
 
     fn max_height(&self) -> Option<u16> {
-        // Numerals at their largest, the date beneath, then the zone table:
-        // a blank separator, a header, and a row per zone. Past this the panel
-        // is centred numerals with a growing void underneath them.
+        // Numerals at their largest, the date beneath, the progress line under
+        // that, then the zone table: a blank separator, a header, and a row per
+        // zone. Past this the panel is centred numerals with a growing void
+        // underneath them.
         let date = u16::from(!self.config.date_format.is_empty());
+        let progress = u16::from(self.config.progress);
         let zones = if self.secondary.is_empty() {
             0
         } else {
             u16::try_from(self.secondary.len()).unwrap_or(0) + 2
         };
-        Some(BIG_CLOCK_ROWS + date + zones + FRAME_HEIGHT)
+        Some(BIG_CLOCK_ROWS + date + progress + zones + FRAME_HEIGHT)
     }
 
     fn refresh_interval(&self) -> std::time::Duration {
@@ -881,6 +911,7 @@ impl Panel for ClocksPanel {
         // rows first and the numerals take what is left. Sizing the clock
         // first is what pushed the zones off the bottom.
         let date_rows = u16::from(!self.config.date_format.is_empty());
+        let progress_rows = u16::from(self.config.progress);
         let zone_rows = if self.secondary.is_empty() {
             0
         } else {
@@ -888,7 +919,10 @@ impl Panel for ClocksPanel {
             // from the numerals.
             u16::try_from(self.secondary.len()).unwrap_or(0) + 2
         };
-        let clock_budget = area.height.saturating_sub(date_rows + zone_rows).max(1);
+        let clock_budget = area
+            .height
+            .saturating_sub(date_rows + progress_rows + zone_rows)
+            .max(1);
         let face = |rows: u16| {
             choose_face(
                 self.show_seconds,
@@ -1070,6 +1104,34 @@ impl Panel for ClocksPanel {
                         .add_modifier(Modifier::BOLD),
                 )),
                 Rect::new(x, cursor, width.min(area.width), 1),
+            );
+            cursor += 1;
+        }
+
+        // How far through the day, the week and the year, under the date. The
+        // parts drop from the end whole — a percentage and its word are one
+        // part, and the separator rides at the front of each — so a narrow
+        // panel keeps `day 62% · week 40%` rather than a fragment of a value
+        // (invariant 19).
+        if cursor < bottom && self.config.progress {
+            let (day, week, year) = progress_percents(&local);
+            let parts = vec![
+                vec![Span::styled(
+                    format!("day {day}%"),
+                    Style::default().fg(theme.muted),
+                )],
+                vec![Span::styled(
+                    format!(" · week {week}%"),
+                    Style::default().fg(theme.muted),
+                )],
+                vec![Span::styled(
+                    format!(" · year {year}%"),
+                    Style::default().fg(theme.muted),
+                )],
+            ];
+            frame.render_widget(
+                Paragraph::new(crate::grid::assemble(parts, area.width)).centered(),
+                Rect::new(area.x, cursor, area.width, 1),
             );
             cursor += 1;
         }
@@ -1682,6 +1744,76 @@ mod tests {
             })
             .collect();
         assert!(rows.iter().all(|row| !row.contains("MIDWEEK")), "{rows:#?}");
+    }
+
+    /// The day, week and year fractions are whole percentages of a known
+    /// instant, computed from the civil date and time alone — no dependency on
+    /// what today is. The two instants between them pin the week's start: the
+    /// first is a Thursday on January 1, and a Monday-start week puts it 3/7 of
+    /// the way through, where a Sunday-start week would put it 4/7. The year is
+    /// 0 on the first day and near its end on the second.
+    #[test]
+    fn progress_percents_counts_a_known_instant() {
+        let new_year = jiff::civil::date(2026, 1, 1)
+            .at(0, 0, 0, 0)
+            .in_tz("UTC")
+            .expect("UTC resolves");
+        // Thursday, day 1 of a 365-day year, midnight: day 0, week 3/7, year 0.
+        assert_eq!(progress_percents(&new_year), (0, 43, 0));
+
+        let yule = jiff::civil::date(2026, 12, 28)
+            .at(12, 0, 0, 0)
+            .in_tz("UTC")
+            .expect("UTC resolves");
+        // Monday, day 362 of 365, noon: day 50, week 7, year 99.
+        assert_eq!(progress_percents(&yule), (50, 7, 99));
+    }
+
+    /// The progress line is the calm one under the date: drawn by default, gone
+    /// when `progress` is off, and at a narrow width it drops a whole reading
+    /// rather than a fragment of one (invariant 19). `%` belongs to no other row
+    /// of this panel, so its presence is the line's presence.
+    #[test]
+    fn the_progress_line_is_drawn_whole_or_not_at_all() {
+        let (mut on, _guard) = panel_from_named("progress-on", ClocksConfig::default());
+        let rows = drawn(&mut on, 60, 24);
+        let line = rows
+            .iter()
+            .find(|row| row.contains("day") && row.contains('%'))
+            .expect("the progress line is drawn by default");
+        assert!(
+            line.contains("week") && line.contains("year"),
+            "at 60 columns the whole line fits: {line:?}"
+        );
+
+        let (mut off, _guard) = panel_from_named(
+            "progress-off",
+            ClocksConfig {
+                progress: false,
+                ..ClocksConfig::default()
+            },
+        );
+        let rows = drawn(&mut off, 60, 24);
+        assert!(
+            rows.iter().all(|row| !row.contains('%')),
+            "progress = false still drew a percentage: {rows:#?}"
+        );
+
+        // At 20 columns the year reading is the one that cannot fit, and it is
+        // the one that goes — whole, with its separator, not a `yea…`.
+        let rows = drawn(&mut on, 20, 24);
+        let line = rows
+            .iter()
+            .find(|row| row.contains("day") && row.contains('%'))
+            .expect("the progress line survives at 20 columns");
+        assert!(
+            !line.contains("year"),
+            "the year reading was cut to a fragment: {line:?}"
+        );
+        assert!(
+            line.contains("week"),
+            "the week reading is still there: {line:?}"
+        );
     }
 
     /// The small seconds beside the numerals are a value: `26`, not `2`. At

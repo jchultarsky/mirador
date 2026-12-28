@@ -18,6 +18,11 @@ use serde::Deserialize;
 /// World clock settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
+// Four independent on/off settings with nothing in common but their type. A
+// flags struct is the clearest representation of that; there is no state
+// machine hiding here, and grouping them into an enum would invent a
+// relationship the settings do not have.
+#[allow(clippy::struct_excessive_bools)]
 pub struct ClocksConfig {
     /// Clocks to display, in order.
     pub zones: Vec<ClockZone>,
@@ -39,6 +44,10 @@ pub struct ClocksConfig {
     /// match (#265). When off, the hours in `time_format` are used as written,
     /// so a config that already asked for `%I:%M:%S %p` keeps its table.
     pub twelve_hour: bool,
+    /// Show how far through the day, the week and the year the local clock
+    /// is, as a line of percentages under the date. On by default. The line
+    /// is calm: it moves as the day does and nothing blinks or shimmers.
+    pub progress: bool,
     /// The panel's keys, where the reader has moved them. See
     /// [`crate::keymap::PanelKeymap`].
     pub keys: crate::keymap::KeysConfig,
@@ -70,6 +79,7 @@ impl Default for ClocksConfig {
             show_offset: true,
             show_seconds: true,
             twelve_hour: false,
+            progress: true,
             keys: crate::keymap::KeysConfig::default(),
         }
     }
