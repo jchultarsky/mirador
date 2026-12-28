@@ -365,7 +365,7 @@ overwritten, so resetting twice still leaves the first one recoverable.
 
 ## The panels
 
-Twenty-three widgets, each answering one question. Put the ones you want in the
+Twenty-four widgets, each answering one question. Put the ones you want in the
 layout and drop the rest — a widget your layout leaves out is never built, and
 nothing will nag you about it.
 
@@ -1353,6 +1353,7 @@ rather than failing quietly.
 | `limits` | How much of your AI plans' limits is used, how much of their time has gone, and when they reset; not placed by default |
 | `horizon` | Whether the endpoints you name are answering, and how long any that are down have been; not placed by default |
 | `git` | The state of one repository: the branch, whether the tree is dirty, and how far it is from its upstream; not placed by default |
+| `countdown` | A list of named future dates and how many days are left to each; not placed by default |
 
 ### External panels (optional)
 

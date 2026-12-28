@@ -9,6 +9,7 @@ pub mod battery;
 pub mod calculator;
 pub mod calendar;
 pub mod clocks;
+pub mod countdown;
 pub mod cpu;
 pub mod disk;
 pub mod git;
@@ -58,6 +59,7 @@ pub const WIDGET_NAMES: &[&str] = &[
     "calculator",
     "horizon",
     "git",
+    "countdown",
 ];
 
 /// A panel whose keys can be moved, under `[<widget>.keys]` in the config.
@@ -251,6 +253,10 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
             )?)
         }
         "git" => Box::new(git::GitPanel::new(config.git.clone())),
+        "countdown" => Box::new(countdown::CountdownPanel::new(
+            config.countdown.clone(),
+            config.countdown_path()?,
+        )?),
         _ => {
             let Some(plugin) = config.plugin(name) else {
                 return Ok(None);
@@ -659,6 +665,18 @@ mod tests {
             // The git panel runs `git status` on a thread when a repository is
             // named; the canned form has a worked-on repository and no thread.
             ("git", Box::new(git::GitPanel::canned(config.git.clone()))),
+            // The countdown panel starts no thread and fetches nothing; its
+            // constructor reads its own file, so `new` is the offline form.
+            (
+                "countdown",
+                Box::new(
+                    countdown::CountdownPanel::new(
+                        config.countdown.clone(),
+                        dir.join("countdown.toml"),
+                    )
+                    .unwrap(),
+                ),
+            ),
         ];
         let listed: Vec<&str> = panels.iter().map(|(name, _)| *name).collect();
         assert_eq!(
