@@ -28,6 +28,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository, pushes, or fetches; a reading touches no network. `[git].path`
   names the repository, and with none set the panel says what is missing. It is
   not in the default layout, so press `w` to switch it on.
+- **A countdown panel**, `countdown`: a list of named future dates and how many
+  days are left to each — the label, the days, and the date. The list lives in a
+  data file, `countdown.toml`, seeded from `[countdown].entries` on the first run
+  and the truth after that, so hand-edits stick. It fetches nothing and phones
+  home nowhere; the days are whole calendar days in the system's own zone. It is
+  empty until you name some dates, so it is not in the default layout; press `w`
+  to switch it on.
 - **The clock panel now shows how far through the day, the week and the year you
   are.** A quiet line under the date reads it as percentages — `day 62% · week
   40% · year 97%` — and it moves as the day does. The week is counted from

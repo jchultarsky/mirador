@@ -61,8 +61,8 @@ check_for_updates = false
 #
 # Available widgets: clocks, weather, sky, todo, notes, stocks, calendar,
 # agenda, pomodoro, watchlog, news, cpu, memory, gpu, disk, network, battery,
-# temperature, host, limits, calculator, horizon, git — plus the id of any
-# external panel declared under "External panels" below
+# temperature, host, limits, calculator, horizon, git, countdown — plus the id
+# of any external panel declared under "External panels" below
 # ---------------------------------------------------------------------------
 [layout]
 rows = [
@@ -800,6 +800,21 @@ critical_above_pct = 95     # red at or above this; 0 disables
 [git]
 # path       = "~/code/my-project"
 refresh_secs = 30   # seconds between readings; thirty is also the floor
+
+# ---------------------------------------------------------------------------
+# Countdown
+#
+# A list of named future dates and how many days are left to each: the label,
+# the days, and the date. Not in the default layout, because it is empty until
+# you name some — `w` switches it on.
+#
+# The list lives in a data file (`countdown.toml` in your data directory),
+# seeded from `entries` below on the first run and the truth after that, so
+# hand-edits stick. Each is a `{ label, date }` table, the date `YYYY-MM-DD`.
+# ---------------------------------------------------------------------------
+[countdown]
+# entries = [{ label = "New Year", date = "2027-01-01" }]
+# file    = "~/notes/countdown.toml"
 
 # ---------------------------------------------------------------------------
 # Network

@@ -228,6 +228,39 @@ impl Default for GitConfig {
     }
 }
 
+/// One countdown: what to call it, and the date it counts down to.
+///
+/// `Serialize` because the live list lives in a data file the panel seeds;
+/// see [`crate::widgets::countdown`]. The same arrangement as
+/// [`HorizonEndpoint`]: `[countdown].entries` seeds the first run and nothing
+/// after it.
+#[derive(Debug, Clone, Deserialize, serde::Serialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct CountdownEntry {
+    /// What to call it on the panel's row.
+    pub label: String,
+    /// The date it counts down to, written `YYYY-MM-DD`.
+    pub date: String,
+}
+
+/// Countdown panel settings: a list of named future dates and how far off
+/// each one is.
+///
+/// The list is deliberately empty by default and the panel is not in the
+/// default layout: it is empty until the reader names some dates, and `w`
+/// places it. Nothing here is fetched or computed from anywhere but the
+/// reader's own file and today's date.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default, deny_unknown_fields)]
+pub struct CountdownConfig {
+    /// Entries used to seed the countdown file on first run only. After that
+    /// the countdown file is the truth, so hand-edits stick.
+    pub entries: Vec<CountdownEntry>,
+    /// Path to the countdown file. `~` is expanded. Defaults to the data
+    /// directory.
+    pub file: Option<PathBuf>,
+}
+
 /// To-do list settings.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]

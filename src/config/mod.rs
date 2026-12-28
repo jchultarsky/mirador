@@ -41,9 +41,10 @@ pub use layout::{Layout, LayoutPanel, LayoutRow};
 pub use plugins::PluginConfig;
 pub use widgets::{
     AgendaConfig, BatteryConfig, CalculatorConfig, CalendarConfig, ClockZone, ClocksConfig,
-    CpuConfig, DiskConfig, GitConfig, GpuConfig, HorizonConfig, HorizonEndpoint, HostConfig,
-    LimitsConfig, MemoryConfig, NetworkConfig, NewsConfig, NotesConfig, PomodoroConfig, SkyConfig,
-    StocksConfig, TemperatureConfig, TodoConfig, WatchlogConfig, WeatherConfig,
+    CountdownConfig, CountdownEntry, CpuConfig, DiskConfig, GitConfig, GpuConfig, HorizonConfig,
+    HorizonEndpoint, HostConfig, LimitsConfig, MemoryConfig, NetworkConfig, NewsConfig,
+    NotesConfig, PomodoroConfig, SkyConfig, StocksConfig, TemperatureConfig, TodoConfig,
+    WatchlogConfig, WeatherConfig,
 };
 // `NewsFeed` is named by nothing outside this module, in either build: serde
 // builds it and the news panel reaches it through `NewsConfig::feeds`. That is
@@ -105,6 +106,7 @@ pub struct Config {
     pub limits: LimitsConfig,
     pub horizon: HorizonConfig,
     pub git: GitConfig,
+    pub countdown: CountdownConfig,
     /// The shell's keys, where the reader has moved them. See [`crate::keymap`].
     pub keys: crate::keymap::KeysConfig,
     /// Arrange mode, whose only settings are its keys.
@@ -624,6 +626,19 @@ impl Config {
         Ok(Self::default_data_dir()?.join("horizon.toml"))
     }
 
+    /// Resolve the countdown file path, expanding a leading `~`.
+    pub fn countdown_path(&self) -> Result<PathBuf> {
+        match &self.countdown.file {
+            Some(p) => Ok(expand_tilde(p)),
+            None => Self::default_countdown_path(),
+        }
+    }
+
+    /// Where the countdowns live when `[countdown].file` is unset.
+    fn default_countdown_path() -> Result<PathBuf> {
+        Ok(Self::default_data_dir()?.join("countdown.toml"))
+    }
+
     /// Where the world clocks live. Like the watchlist, this is a data file
     /// rather than config, because the panel edits it; `[clocks].zones` seeds
     /// it on a first run and is not read again.
@@ -661,6 +676,7 @@ impl Config {
             Self::default_notes_path()?,
             Self::default_watchlist_path()?,
             Self::default_horizon_path()?,
+            Self::default_countdown_path()?,
             Self::zones_path()?,
             Self::update_cache_path()?,
         ])
@@ -1309,6 +1325,11 @@ mod tests {
                 "git",
                 "it watches a repository the reader has to name by path, and a \
                  first run would show nothing until one is typed; `w` places it",
+            ),
+            (
+                "countdown",
+                "it counts down to dates the reader has to name, and a first \
+                 run would show an empty list until some are; `w` places it",
             ),
         ];
         let layout = Layout::default();
