@@ -61,7 +61,7 @@ check_for_updates = false
 #
 # Available widgets: clocks, weather, sky, todo, notes, stocks, calendar,
 # agenda, pomodoro, watchlog, news, cpu, memory, gpu, disk, network, battery,
-# temperature, host, limits, calculator, horizon — plus the id of any
+# temperature, host, limits, calculator, horizon, git — plus the id of any
 # external panel declared under "External panels" below
 # ---------------------------------------------------------------------------
 [layout]
@@ -783,6 +783,22 @@ critical_above_pct = 95     # red at or above this; 0 disables
 # endpoints = [{ label = "example", url = "https://example.com/health" }]
 # file      = "~/notes/horizon.toml"
 # refresh_secs = 30
+
+# ---------------------------------------------------------------------------
+# Git
+#
+# The state of one repository at a glance: the branch, whether the tree is
+# dirty, and how far it is ahead of or behind its upstream. Not in the default
+# layout, because it watches a repository you have to name — `w` switches it
+# on, and until you do, `git` is never run.
+#
+# mirador runs `git status` and reads what it prints. It never writes to the
+# repository, never pushes and never fetches; a reading touches no network.
+# `path` names the repository, and a leading `~` expands to your home.
+# ---------------------------------------------------------------------------
+[git]
+# path       = "~/code/my-project"
+refresh_secs = 30   # seconds between readings; thirty is also the floor
 
 # ---------------------------------------------------------------------------
 # Network

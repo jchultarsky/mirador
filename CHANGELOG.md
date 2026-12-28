@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `longitude` are set, and with neither the panel shows the moon and says
   what is missing. mirador does not geocode a place for you. It is not in the
   default layout, so press `w` to switch it on.
-
 - **A horizon panel**, `horizon`: whether the endpoints you watch are answering.
   Each endpoint is one request per round, checked one at a time; the panel
   recedes into the muted colour while everything is up and turns red only where
@@ -23,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   data file, `horizon.toml`, seeded from `[horizon].endpoints` on the first run
   and the truth after that, so hand-edits stick. It is not in the default
   layout, so press `w` to switch it on.
+- **A git panel**, `git`: the state of one repository at a glance — the branch,
+  whether the tree is dirty, and how far it is ahead of or behind its upstream.
+  It runs `git status` on a background thread and never writes to the
+  repository, pushes, or fetches; a reading touches no network. `[git].path`
+  names the repository, and with none set the panel says what is missing. It is
+  not in the default layout, so press `w` to switch it on.
 
 ## [1.26.0] - 2026-12-25
 
