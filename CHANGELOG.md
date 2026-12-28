@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   what is missing. mirador does not geocode a place for you. It is not in the
   default layout, so press `w` to switch it on.
 
+- **A horizon panel**, `horizon`: whether the endpoints you watch are answering.
+  Each endpoint is one request per round, checked one at a time; the panel
+  recedes into the muted colour while everything is up and turns red only where
+  a server has gone silent, saying how long it has been. The list lives in a
+  data file, `horizon.toml`, seeded from `[horizon].endpoints` on the first run
+  and the truth after that, so hand-edits stick. It is not in the default
+  layout, so press `w` to switch it on.
+
 ## [1.26.0] - 2026-12-25
 
 ### Added

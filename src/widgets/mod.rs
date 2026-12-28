@@ -12,6 +12,7 @@ pub mod clocks;
 pub mod cpu;
 pub mod disk;
 pub mod gpu;
+pub mod horizon;
 pub mod host;
 pub mod limits;
 pub mod memory;
@@ -54,6 +55,7 @@ pub const WIDGET_NAMES: &[&str] = &[
     "host",
     "limits",
     "calculator",
+    "horizon",
 ];
 
 /// A panel whose keys can be moved, under `[<widget>.keys]` in the config.
@@ -238,6 +240,14 @@ pub fn build(name: &str, config: &Config) -> Result<Option<Box<dyn Panel>>> {
             Box::new(limits::LimitsPanel::new(config.limits.clone()))
         }
         "calculator" => Box::new(calculator::CalculatorPanel::new(config.calculator)),
+        "horizon" => {
+            #[cfg(test)]
+            refuse_a_fetch_thread(name)?;
+            Box::new(horizon::HorizonPanel::new(
+                config.horizon.clone(),
+                config.horizon_path()?,
+            )?)
+        }
         _ => {
             let Some(plugin) = config.plugin(name) else {
                 return Ok(None);
@@ -360,7 +370,7 @@ mod tests {
     /// The widgets whose constructor starts a fetch thread, and that `build`
     /// therefore refuses under test: the thread's first act is a request, or for
     /// `limits` a program that makes one.
-    const FETCHING: [&str; 4] = ["weather", "stocks", "news", "limits"];
+    const FETCHING: [&str; 5] = ["weather", "stocks", "news", "limits", "horizon"];
 
     /// No test reads or writes the reader's own data directory.
     ///
@@ -536,6 +546,8 @@ mod tests {
     /// Named alongside `WIDGET_NAMES` and checked against it, so a new widget
     /// cannot be left out of the sweep without this failing to compile the
     /// list it expects.
+    #[allow(clippy::too_many_lines)] // One entry per widget, so the length is
+    // the widget count; a panel added to the sweep lengthens it by one.
     fn offline_panels(
         dir: &std::path::Path,
         config: &Config,
@@ -630,6 +642,16 @@ mod tests {
             (
                 "calculator",
                 Box::new(calculator::CalculatorPanel::new(config.calculator)),
+            ),
+            (
+                "horizon",
+                Box::new(
+                    horizon::HorizonPanel::offline(
+                        config.horizon.clone(),
+                        dir.join("horizon.toml"),
+                    )
+                    .unwrap(),
+                ),
             ),
         ];
         let listed: Vec<&str> = panels.iter().map(|(name, _)| *name).collect();

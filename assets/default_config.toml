@@ -61,8 +61,8 @@ check_for_updates = false
 #
 # Available widgets: clocks, weather, sky, todo, notes, stocks, calendar,
 # agenda, pomodoro, watchlog, news, cpu, memory, gpu, disk, network, battery,
-# temperature, host, limits, calculator — plus the id of any external panel
-# declared under "External panels" below
+# temperature, host, limits, calculator, horizon — plus the id of any
+# external panel declared under "External panels" below
 # ---------------------------------------------------------------------------
 [layout]
 rows = [
@@ -763,6 +763,26 @@ critical_above_pct = 95     # red at or above this; 0 disables
 # The panel's own keys, written as under [keys] at the end of this file.
 [limits.keys]
 # refresh = "r"
+
+# ---------------------------------------------------------------------------
+# Horizon
+#
+# Whether the endpoints you watch are answering. Each endpoint is one request
+# per round, checked one at a time; the panel recedes while everything is up
+# and turns red only where a server has gone silent.
+#
+# The list lives in a data file (`horizon.toml` in your data directory), seeded
+# from `endpoints` below on the first run and the truth after that, so
+# hand-edits stick. `refresh_secs` is clamped to a minimum of 30.
+#
+# `endpoints` is empty and this panel is not in the default layout: placing it
+# is the permission for the requests it makes, and the endpoints are yours to
+# name. Each is a `{ label, url }` table.
+# ---------------------------------------------------------------------------
+[horizon]
+# endpoints = [{ label = "example", url = "https://example.com/health" }]
+# file      = "~/notes/horizon.toml"
+# refresh_secs = 30
 
 # ---------------------------------------------------------------------------
 # Network
