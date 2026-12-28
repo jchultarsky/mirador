@@ -16,7 +16,7 @@ exclude = ["/.github", "/docs", "*.gif", "*.png"]
 anyhow = "1.0.104"
 dirs = "7.0.0"
 jiff = { version = "1.0.3", features = ["serde"] }
-quick-xml = "0.42.0"
+quick-xml = "0.43.0"
 ratatui = "0.30.2"
 # Only to choose `ring` for `ureq`, below; no default features, because those
 # bring `aws-lc-rs` back.
