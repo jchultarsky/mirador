@@ -572,7 +572,8 @@ shows both.
 design of letting it recede. Colour is never the only signal: each mark has its
 own shape and the state is in words. Symbols in the theme's colours, never emoji.
 Ages move in ten-second steps so neither panel ticks. Amber on horizon is a
-server error only (500 and above): a `401` is a healthy server, and amber that
+server error (500 and above) or a `404`, which usually means the address is
+wrong. Nothing else: a `401` is a healthy server, and amber that
 never goes out is furniture.
 
 **Rejected:**

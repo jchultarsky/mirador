@@ -2,9 +2,10 @@
 //!
 //! A lookout's first question is whether the lights are on. This panel asks one
 //! of each URL you name — does it answer — and gives each a row: green and `up`,
-//! amber and `error 502` when the server answers with an error of its own, red
-//! and `down 14m` when it does not answer, and how long ago it was asked. The
-//! row itself is [`crate::signal`]'s, which `git` draws with too.
+//! amber and `error 502` when the server answers with an error of its own or has
+//! nothing at that address, red and `down 14m` when it does not answer, and how
+//! long ago it was asked. The row itself is [`crate::signal`]'s, which `git`
+//! draws with too.
 //!
 //! An endpoint that was up used to recede into the muted colour. The owner asked
 //! for green, so that a glance finds a healthy row rather than an empty one.
@@ -26,9 +27,11 @@
 //!
 //! Any answer is an answer, unless the endpoint says otherwise. A `200` and a
 //! `503` both mean something is there, though a `503` is a server saying it is
-//! in trouble, so a status of 500 or above is its own state between the two. A
-//! `401` or a `404` is up, with the status beside it: a server that turns away
-//! everyone without a password is perfectly well. Only the absence of an answer
+//! in trouble, so a status of 500 or above is its own state between the two. So
+//! is a `404`, which nearly always means the address is wrong or the thing it
+//! named has gone. Any other 4xx, a `401` say, is up, with the status beside it:
+//! a server that turns away everyone without a password is perfectly well. Only
+//! the absence of an answer
 //! — a timeout, a refused connect, a name that does not resolve — is down. So a
 //! malformed URL, which `ureq` refuses before it ever leaves, reads as down
 //! rather than as an error the panel would have to invent a word for. That is a
@@ -75,7 +78,8 @@ const MIN_REFRESH_SECS: u64 = 30;
 enum State {
     /// The server answered, and the answer counts.
     Up,
-    /// The server answered that it is in trouble: a status of 500 or above.
+    /// The server answered that it is in trouble, or that it has nothing at this
+    /// address: a status of 500 or above, or a `404`.
     Error,
     /// It did not: no answer, a timeout, a refused connect, or an error status
     /// from an endpoint that counts those.
@@ -370,7 +374,7 @@ fn classify(result: &Result<(), ureq::Error>, errors_are_down: bool) -> Finding 
         Err(ureq::Error::StatusCode(code)) => {
             let state = match code {
                 _ if errors_are_down => State::Down,
-                500.. => State::Error,
+                404 | 500.. => State::Error,
                 _ => State::Up,
             };
             (state, Some(*code))
@@ -574,15 +578,16 @@ mod tests {
         Timestamp::from_second(second).unwrap()
     }
 
-    /// Any answer is up but a server error, which is its own state, and only
-    /// the absence of an answer is down, for an endpoint that has not asked for
-    /// anything stricter.
+    /// Any answer is up but a server error or a missing page, which are their own
+    /// state, and only the absence of an answer is down, for an endpoint that has
+    /// not asked for anything stricter.
     #[test]
-    fn a_server_error_is_neither_up_nor_down_and_only_silence_is_down() {
+    fn an_error_is_neither_up_nor_down_and_only_silence_is_down() {
         assert_eq!(classify(&Ok(()), false), finding(State::Up, None));
         for (status, state) in [
             (401, State::Up),
-            (404, State::Up),
+            (403, State::Up),
+            (404, State::Error),
             (499, State::Up),
             (500, State::Error),
             (502, State::Error),
@@ -679,7 +684,11 @@ mod tests {
             (row.mark, row.state)
         };
         assert_eq!(said(State::Up, None), (Mark::Good, "up".into()));
-        assert_eq!(said(State::Up, Some(404)), (Mark::Good, "up (404)".into()));
+        assert_eq!(said(State::Up, Some(401)), (Mark::Good, "up (401)".into()));
+        assert_eq!(
+            said(State::Error, Some(404)),
+            (Mark::Attention, "error 404".into())
+        );
         assert_eq!(
             said(State::Error, Some(502)),
             (Mark::Attention, "error 502".into())

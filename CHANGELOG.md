@@ -22,8 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   own shape, so nothing rests on colour alone. In `horizon` an endpoint is green
   and `up`, amber and `error 502` when the server answers with a status of 500
   or above, or red and `down 14m`, and each row says how long ago it was
-  checked. An endpoint that answers with a 4xx is still up, with the status
-  beside it. In `git` the branch, the files and the remote have a row each.
+  checked. A `404` is amber too, because it usually means the address is wrong.
+  An endpoint that answers with any other 4xx, such as a `401`, is still up,
+  with the status beside it. In `git` the branch, the files and the remote have
+  a row each.
 
 ### Fixed
 
