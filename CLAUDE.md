@@ -181,6 +181,8 @@ poll.rs      the sliced sleep the background threads share — weather,
              its volumes
 fetch.rs     the blocking GET those fetches share, and its address-family
              fallback for a v6-first resolver with no v6 route (#205)
+signal.rs    status rows: a mark, a name, a state in words and its age — the
+             look `horizon` and `git` share
 samples.rs   the bounded history behind the cpu and network graphs
 selection.rs list cursor movement and click-to-row
 clipboard.rs OSC 52, with base64 hand-rolled rather than taken as a dependency
@@ -564,6 +566,15 @@ shows both.
 - `ioreg` is a process, about 15 ms a reading, because `IOKit` needs `unsafe`.
 - AMD, NVIDIA and Intel Macs are written from documentation and have not been
   run.
+
+**Horizon and git share one look**, `signal.rs`, at the owner's request
+(2026-12-28). Green is drawn for a healthy row, which reverses horizon's first
+design of letting it recede. Colour is never the only signal: each mark has its
+own shape and the state is in words. Symbols in the theme's colours, never emoji.
+Ages move in ten-second steps so neither panel ticks. Amber on horizon is a
+server error (500 and above) or a `404`, which usually means the address is
+wrong. Nothing else: a `401` is a healthy server, and amber that
+never goes out is furniture.
 
 **Rejected:**
 

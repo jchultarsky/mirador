@@ -1,10 +1,14 @@
 //! The horizon: whether the endpoints you watch are answering.
 //!
 //! A lookout's first question is whether the lights are on. This panel asks one
-//! of each URL you name — does it answer — and shows the answer as quietly as it
-//! can: an endpoint that is up recedes into the muted colour, because an
-//! all-clear is a light you have to read to learn nothing. Only an endpoint
-//! that is down earns the red.
+//! of each URL you name — does it answer — and gives each a row: green and `up`,
+//! amber and `error 502` when the server answers with an error of its own or has
+//! nothing at that address, red and `down 14m` when it does not answer, and how
+//! long ago it was asked. The row itself is [`crate::signal`]'s, which `git`
+//! draws with too.
+//!
+//! An endpoint that was up used to recede into the muted colour. The owner asked
+//! for green, so that a glance finds a healthy row rather than an empty one.
 //!
 //! The list lives in a data file, `horizon.toml`, seeded from
 //! `[horizon].endpoints` on the first run and the truth after that — the same
@@ -16,33 +20,40 @@
 //! Each endpoint is one request per round, checked one at a time — sequential
 //! is already bounded, so there is no stagger to tune. The interval has a floor
 //! of thirty seconds: the endpoints are yours, but polling them in a burst is
-//! not polite. Nothing here is a countdown or a ticker; the panel changes when
-//! an endpoint changes state, or when a minute passes under an outage.
+//! not polite. The ages move in steps of ten seconds and an outage in minutes, so
+//! nothing here ticks every second.
 //!
 //! # What counts as up
 //!
 //! Any answer is an answer, unless the endpoint says otherwise. A `200` and a
-//! `503` both mean the server is alive; only the absence of an answer — a timeout, a refused connect, a name that
-//! does not resolve — is down. So a malformed URL, which `ureq` refuses before
-//! it ever leaves, reads as down rather than as an error the panel would have
-//! to invent a word for. That is a known limitation: the panel cannot tell a
-//! bad URL from a dead host, and says nothing either way.
+//! `503` both mean something is there, though a `503` is a server saying it is
+//! in trouble, so a status of 500 or above is its own state between the two. So
+//! is a `404`, which nearly always means the address is wrong or the thing it
+//! named has gone. Any other 4xx, a `401` say, is up, with the status beside it:
+//! a server that turns away everyone without a password is perfectly well. Only
+//! the absence of an answer
+//! — a timeout, a refused connect, a name that does not resolve — is down. So a
+//! malformed URL, which `ureq` refuses before it ever leaves, reads as down
+//! rather than as an error the panel would have to invent a word for. That is a
+//! known limitation: the panel cannot tell a bad URL from a dead host, and says
+//! nothing either way.
 //!
 //! `errors_are_down = true` on an endpoint makes a status of 400 or above down
 //! too. A service behind a reverse proxy needs it: when the service dies the
-//! proxy still answers, with a `502`, and the row would stay up through exactly
-//! the outage it was put there to show. It is set per endpoint because another
-//! may answer `401` to everyone without a password and be perfectly well.
+//! proxy still answers, with a `502`, and the row would stay amber and uncounted
+//! through exactly the outage it was put there to show. It is set per endpoint
+//! because another may answer `401` to everyone without a password and be
+//! perfectly well.
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use jiff::Timestamp;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use serde::{Deserialize, Serialize};
 
@@ -50,7 +61,7 @@ use crate::config::{HorizonConfig, HorizonEndpoint};
 use crate::frame::FRAME_HEIGHT;
 use crate::grid;
 use crate::panel::{Panel, RenderContext};
-use crate::theme::Theme;
+use crate::signal::{self, Mark, Row};
 
 /// How long one endpoint may take before the round calls it down. The same
 /// figure the quote panel gives Yahoo, and for the same reason: long enough for
@@ -63,33 +74,41 @@ const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
 const MIN_REFRESH_SECS: u64 = 30;
 
 /// Whether an endpoint answered.
-///
-/// Two states and no third: a server that answers with an error is still
-/// answering, so it is up unless its endpoint sets `errors_are_down`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
     /// The server answered, and the answer counts.
     Up,
+    /// The server answered that it is in trouble, or that it has nothing at this
+    /// address: a status of 500 or above, or a `404`.
+    Error,
     /// It did not: no answer, a timeout, a refused connect, or an error status
     /// from an endpoint that counts those.
     Down,
 }
 
-/// One endpoint's last observation.
-#[derive(Debug, Default, Clone)]
-struct Cell {
-    /// The last observation and when the current run of that state began.
-    ///
-    /// The `Instant` is the streak's start, not the last check: an endpoint
-    /// that has been down for a quarter of an hour is re-checked every round,
-    /// and each check would otherwise reset the clock to zero, so the panel
-    /// could never say how long it has been down. Kept across a round that
-    /// finds the same state, reset when the state turns.
-    observed: Option<(State, Instant)>,
+/// What one check found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Finding {
+    state: State,
+    /// The error status the server answered with, if it did.
+    status: Option<u16>,
 }
 
-/// The shared snapshot: one cell per endpoint, in file order.
-type Board = Vec<Cell>;
+/// One endpoint's last observation.
+#[derive(Debug, Clone, Copy)]
+struct Observation {
+    finding: Finding,
+    /// When the current run of this state began, which is not the last check:
+    /// an endpoint down for a quarter of an hour is re-checked every round, and
+    /// each check would otherwise reset the clock to zero.
+    since: Timestamp,
+    /// When the last check finished.
+    checked: Timestamp,
+}
+
+/// The shared snapshot: one slot per endpoint, in file order, empty
+/// until its first check.
+type Board = Vec<Option<Observation>>;
 
 /// An endpoint as the data file holds it.
 ///
@@ -194,18 +213,12 @@ pub struct HorizonPanel {
     list: HorizonList,
     /// The shared board, written by the fetch thread.
     board: Arc<Mutex<Board>>,
-    /// Bumped every time the board is written, so `tick` can tell whether it
-    /// moved without comparing the whole board.
-    generation: Arc<AtomicU64>,
-    /// The generation the last frame drew.
-    seen: u64,
     /// Set to ask the fetch thread to finish. Without it the thread outlives
     /// the panel: the picker rebuilds every panel when a widget is toggled, so
     /// each toggle used to leave another poller running.
     stop: Arc<AtomicBool>,
-    /// The minute-bucket signature the last `tick` saw, so a round that changed
-    /// nothing but the clock does not repaint until a minute turns over.
-    last_signature: String,
+    /// The rows as of the last tick, which is what is drawn.
+    rows: Vec<Row>,
 }
 
 impl HorizonPanel {
@@ -220,40 +233,39 @@ impl HorizonPanel {
         list.save_reporting();
 
         let endpoints = list.endpoints().to_vec();
-        let board: Board = endpoints.iter().map(|_| Cell::default()).collect();
         let interval = Duration::from_secs(refresh_secs.max(MIN_REFRESH_SECS));
 
-        let stop = Arc::new(AtomicBool::new(false));
-        let generation = Arc::new(AtomicU64::new(0));
-        let board = Arc::new(Mutex::new(board));
-        let shared = (
-            Arc::clone(&board),
-            Arc::clone(&stop),
-            Arc::clone(&generation),
-        );
+        let panel = Self::idle(list);
+        let shared = (Arc::clone(&panel.board), Arc::clone(&panel.stop));
         std::thread::Builder::new()
             .name("mirador-horizon".into())
             .spawn(move || {
-                let (board, stop, generation) = shared;
-                fetch_loop(&endpoints, &board, &stop, &generation, interval);
+                let (board, stop) = shared;
+                fetch_loop(&endpoints, &board, &stop, interval);
             })
             .expect("spawning the horizon thread");
 
-        Ok(Self {
+        Ok(panel)
+    }
+
+    /// The panel with its list and nothing asking after it.
+    fn idle(list: HorizonList) -> Self {
+        let board: Board = vec![None; list.endpoints().len()];
+        let mut panel = Self {
             list,
-            board,
-            generation,
-            seen: 0,
-            stop,
-            last_signature: String::new(),
-        })
+            board: Arc::new(Mutex::new(board)),
+            stop: Arc::new(AtomicBool::new(false)),
+            rows: Vec::new(),
+        };
+        panel.rows = panel.rows_at(Timestamp::now());
+        panel
     }
 
     /// A panel that reads its file and asks nothing, for the tests in other
     /// modules. `new` starts a thread whose first act is a request; this takes
     /// the same path up to the board and then stops, so nothing leaves the
-    /// process. The board stays empty — every row reads `–` until a real round
-    /// fills it, which is the honest first frame.
+    /// process. The board stays empty — every row reads `checking…` until a real
+    /// round fills it, which is the honest first frame.
     #[cfg(test)]
     pub(crate) fn offline(config: HorizonConfig, path: PathBuf) -> anyhow::Result<Self> {
         let HorizonConfig {
@@ -261,31 +273,54 @@ impl HorizonPanel {
         } = config;
         let mut list = HorizonList::load(path, &seed)?;
         list.save_reporting();
-        let board: Board = list.endpoints().iter().map(|_| Cell::default()).collect();
-        Ok(Self {
-            list,
-            board: Arc::new(Mutex::new(board)),
-            generation: Arc::new(AtomicU64::new(0)),
-            seen: 0,
-            stop: Arc::new(AtomicBool::new(false)),
-            last_signature: String::new(),
-        })
+        Ok(Self::idle(list))
     }
 
-    /// The minute-bucket signature of what is on screen: one number a minute
-    /// for each endpoint that is down. Two frames a second apart differ in
-    /// nothing a reader could see unless one of those numbers has turned over,
-    /// so `tick` repaints on the turn and not on the second.
-    fn signature(&self) -> String {
+    /// An offline panel with a row in each state, for the sweep and the dump.
+    #[cfg(test)]
+    pub(crate) fn canned(path: PathBuf) -> anyhow::Result<Self> {
+        let found = [
+            ("printer", State::Up, None),
+            ("ember trove", State::Error, Some(502)),
+            ("nas", State::Down, None),
+            ("camera hub", State::Down, Some(503)),
+            ("router", State::Up, Some(401)),
+        ];
+        let config = HorizonConfig {
+            endpoints: found
+                .iter()
+                .map(|(label, ..)| HorizonEndpoint {
+                    label: (*label).into(),
+                    ..HorizonEndpoint::default()
+                })
+                .collect(),
+            ..HorizonConfig::default()
+        };
+        let mut panel = Self::offline(config, path)?;
+        let now = Timestamp::now();
+        *panel.board.lock().unwrap() = found
+            .iter()
+            .map(|&(_, state, status)| {
+                Some(Observation {
+                    finding: Finding { state, status },
+                    since: now - Duration::from_mins(14),
+                    checked: now - Duration::from_secs(20),
+                })
+            })
+            .collect();
+        panel.rows = panel.rows_at(now);
+        Ok(panel)
+    }
+
+    /// Every endpoint's row, as it reads at `now`.
+    fn rows_at(&self, now: Timestamp) -> Vec<Row> {
         let board = self.board.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut out = String::new();
-        for cell in board.iter() {
-            if let Some((State::Down, at)) = cell.observed {
-                out.push_str(&(at.elapsed().as_secs() / 60).to_string());
-                out.push(',');
-            }
-        }
-        out
+        self.list
+            .endpoints()
+            .iter()
+            .zip(board.iter())
+            .map(|(endpoint, seen)| row(endpoint, *seen, now))
+            .collect()
     }
 
     /// What the panel says when there is nothing to watch, and where the file
@@ -298,49 +333,69 @@ impl HorizonPanel {
     }
 }
 
-/// One row: the mark, the label, and — for an endpoint that is down — how
-/// long it has been. Built as parts so a narrow panel drops the suffix
-/// whole rather than having the terminal cut it.
-fn row(endpoint: &FileEndpoint, cell: &Cell, width: u16, theme: &Theme) -> Line<'static> {
-    let (mark, mark_style) = match cell.observed {
-        Some((State::Up, _)) => ("●", Style::default().fg(theme.muted)),
-        Some((State::Down, _)) => ("✗", Style::default().fg(theme.error)),
-        None => ("–", Style::default().fg(theme.muted)),
+/// One endpoint's row: its mark, its label, what was found and how long ago.
+fn row(endpoint: &FileEndpoint, seen: Option<Observation>, now: Timestamp) -> Row {
+    let name = endpoint.label.clone();
+    let Some(seen) = seen else {
+        return Row {
+            mark: Mark::Unknown,
+            name,
+            state: "checking…".to_string(),
+            age: String::new(),
+        };
     };
-    let mut parts = vec![
-        vec![Span::styled(format!("{mark}  "), mark_style)],
-        vec![Span::raw(endpoint.label.clone())],
-    ];
-    if let Some((State::Down, at)) = cell.observed {
-        parts.push(vec![Span::styled(
-            format!("  {}", format_duration(at.elapsed())),
-            Style::default().fg(theme.muted),
-        )]);
+    let Finding { state, status } = seen.finding;
+    let (mark, words) = match state {
+        State::Up => (Mark::Good, "up".to_string()),
+        State::Error => (Mark::Attention, "error".to_string()),
+        State::Down => (
+            Mark::Bad,
+            format!("down {}", format_duration(signal::elapsed(seen.since, now))),
+        ),
+    };
+    let state = match (state, status) {
+        (_, None) => words,
+        (State::Error, Some(code)) => format!("{words} {code}"),
+        (_, Some(code)) => format!("{words} ({code})"),
+    };
+    Row {
+        mark,
+        name,
+        state,
+        age: signal::ago(signal::elapsed(seen.checked, now)),
     }
-    grid::assemble(parts, width)
 }
 
-/// Whether a completed check is up or down. Any answer is an answer — a `200`
-/// and a `503` both mean the server is alive — so only the absence of one is
-/// down, unless `errors_are_down` asks for an error status to count. `ureq`
-/// reports a status of 400 or above as `StatusCode`. A malformed URL, which `ureq` refuses before it leaves, lands here as
-/// down; see the module note.
-fn classify(result: &Result<(), ureq::Error>, errors_are_down: bool) -> State {
-    match result {
-        Ok(()) => State::Up,
-        Err(ureq::Error::StatusCode(_)) if !errors_are_down => State::Up,
-        Err(_) => State::Down,
-    }
+/// What a completed check found; see the module note for what counts as what.
+/// `ureq` reports a status of 400 or above as `StatusCode`.
+fn classify(result: &Result<(), ureq::Error>, errors_are_down: bool) -> Finding {
+    let (state, status) = match result {
+        Ok(()) => (State::Up, None),
+        Err(ureq::Error::StatusCode(code)) => {
+            let state = match code {
+                _ if errors_are_down => State::Down,
+                404 | 500.. => State::Error,
+                _ => State::Up,
+            };
+            (state, Some(*code))
+        }
+        Err(_) => (State::Down, None),
+    };
+    Finding { state, status }
 }
 
 /// Record one observation, keeping the streak's start when the state is
 /// unchanged and resetting it when the state turns.
-fn observe(cell: &mut Cell, state: State) {
-    let at = match &cell.observed {
-        Some((old, at)) if *old == state => *at,
-        _ => Instant::now(),
+fn observe(slot: &mut Option<Observation>, finding: Finding, now: Timestamp) {
+    let since = match slot {
+        Some(old) if old.finding.state == finding.state => old.since,
+        _ => now,
     };
-    cell.observed = Some((state, at));
+    *slot = Some(Observation {
+        finding,
+        since,
+        checked: now,
+    });
 }
 
 /// One endpoint, one request. The body is dropped: liveness is whether it
@@ -355,7 +410,6 @@ fn fetch_loop(
     endpoints: &[FileEndpoint],
     board: &Arc<Mutex<Board>>,
     stop: &AtomicBool,
-    generation: &Arc<AtomicU64>,
     interval: Duration,
 ) {
     loop {
@@ -364,8 +418,13 @@ fn fetch_loop(
         }
         for (index, endpoint) in endpoints.iter().enumerate() {
             let result = check(&endpoint.url);
-            let state = classify(&result, endpoint.errors_are_down);
-            update(board, generation, index, state);
+            let finding = classify(&result, endpoint.errors_are_down);
+            {
+                let mut board = board.lock().unwrap_or_else(PoisonError::into_inner);
+                if let Some(slot) = board.get_mut(index) {
+                    observe(slot, finding, Timestamp::now());
+                }
+            }
             if stop.load(Ordering::Relaxed) {
                 return;
             }
@@ -376,29 +435,12 @@ fn fetch_loop(
     }
 }
 
-/// Merge one endpoint's state into the shared board, ignoring an index that
-/// is no longer there.
-fn update(board: &Arc<Mutex<Board>>, generation: &Arc<AtomicU64>, index: usize, state: State) {
-    {
-        let mut guard = board.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(cell) = guard.get_mut(index) {
-            observe(cell, state);
-        }
-    }
-    // After the write and after the lock, with `Release`, so a panel that sees
-    // the new state is guaranteed to see the board behind it. Bumped even for a
-    // round that changed nothing a reader could see: one extra repaint every
-    // thirty seconds is not worth a second branch.
-    generation.fetch_add(1, Ordering::Release);
-}
-
-/// How long something has been so, said the way a person says it: `45s`, `14m`,
-/// `2h 5m`, `3d`. A streak under a minute is worth the seconds, because a
-/// endpoint that just went down is the one the reader most wants to catch.
+/// How long something has been so, said the way a person says it: `14m`,
+/// `2h 5m`, `3d`. Under a minute is `<1m`, so the figure does not tick.
 fn format_duration(age: Duration) -> String {
     let secs = age.as_secs();
     if secs < 60 {
-        return format!("{secs}s");
+        return "<1m".to_string();
     }
     let mins = secs / 60;
     if mins < 60 {
@@ -430,31 +472,17 @@ impl Panel for HorizonPanel {
         }
         // Absence is the signal: a board where nothing is down says nothing,
         // because an all-clear is a light you have to read to learn nothing.
-        let board = self.board.lock().unwrap_or_else(PoisonError::into_inner);
-        let down = board
-            .iter()
-            .filter(|cell| matches!(cell.observed, Some((State::Down, _))))
-            .count();
+        let down = self.rows.iter().filter(|r| r.mark == Mark::Bad).count();
         (down > 0).then(|| format!("{down} down"))
     }
 
     fn tick(&mut self) -> bool {
-        let now = self.generation.load(Ordering::Acquire);
-        let moved = now != self.seen;
-        self.seen = now;
-        if moved {
-            // A round landed; keep the signature in step so the next tick does
-            // not mistake the minute under it for a change of its own.
-            self.last_signature = self.signature();
-            return true;
-        }
-        // Nothing landed, but a minute may have turned under an outage.
-        let signature = self.signature();
-        if signature != self.last_signature {
-            self.last_signature = signature;
-            return true;
-        }
-        false
+        // Compared as text, so a round that found nothing new and a second that
+        // moved no figure both leave the screen alone.
+        let rows = self.rows_at(Timestamp::now());
+        let changed = rows != self.rows;
+        self.rows = rows;
+        changed
     }
 
     fn max_height(&self) -> Option<u16> {
@@ -488,8 +516,7 @@ impl Panel for HorizonPanel {
             return;
         }
         let theme = ctx.theme;
-        let endpoints = self.list.endpoints();
-        if endpoints.is_empty() {
+        if self.rows.is_empty() {
             // Prose in a panel of several rows, so wrapped into them, and the
             // last row says so if they run out (invariant 19).
             let text = grid::fitted_rows(&self.empty_hint(), area, false);
@@ -499,12 +526,7 @@ impl Panel for HorizonPanel {
             );
             return;
         }
-        let board = self.board.lock().unwrap_or_else(PoisonError::into_inner);
-        let lines: Vec<Line> = endpoints
-            .iter()
-            .zip(board.iter())
-            .map(|(endpoint, cell)| row(endpoint, cell, area.width, theme))
-            .collect();
+        let lines = signal::lines(&self.rows, area.width, theme);
         frame.render_widget(Paragraph::new(lines), area);
     }
 
@@ -548,61 +570,57 @@ mod tests {
         }
     }
 
-    /// Every mark must measure the width it actually draws, the same guard the
-    /// weather and moon marks carry: a glyph that measures one and draws two
-    /// shunts every column after it sideways.
-    #[test]
-    fn every_mark_measures_the_width_it_draws() {
-        use unicode_width::UnicodeWidthStr;
-        for mark in ["●", "✗", "–"] {
-            let width = UnicodeWidthStr::width(mark);
-            assert_eq!(
-                width, 1,
-                "the mark {mark:?} must measure one cell, it measures {width}"
-            );
-        }
+    fn finding(state: State, status: Option<u16>) -> Finding {
+        Finding { state, status }
     }
 
-    /// Any answer is up — a `200` and a `503` both mean the server is alive —
-    /// and only the absence of an answer is down, for an endpoint that has not
-    /// asked for anything stricter.
+    fn at(second: i64) -> Timestamp {
+        Timestamp::from_second(second).unwrap()
+    }
+
+    /// Any answer is up but a server error or a missing page, which are their own
+    /// state, and only the absence of an answer is down, for an endpoint that has
+    /// not asked for anything stricter.
     #[test]
-    fn any_answer_is_up_and_only_silence_is_down() {
-        let answered: Result<(), ureq::Error> = Ok(());
-        assert_eq!(classify(&answered, false), State::Up, "a 200 is an answer");
-        let errored: Result<(), ureq::Error> = Err(ureq::Error::StatusCode(503));
-        assert_eq!(
-            classify(&errored, false),
-            State::Up,
-            "a 503 is still an answer"
-        );
-        let unresolvable: Result<(), ureq::Error> = Err(ureq::Error::HostNotFound);
-        assert_eq!(
-            classify(&unresolvable, false),
-            State::Down,
-            "a name that does not resolve is down"
-        );
-        let timed_out: Result<(), ureq::Error> =
-            Err(ureq::Error::Io(std::io::Error::other("timed out")));
-        assert_eq!(
-            classify(&timed_out, false),
-            State::Down,
-            "a timeout is down"
-        );
+    fn an_error_is_neither_up_nor_down_and_only_silence_is_down() {
+        assert_eq!(classify(&Ok(()), false), finding(State::Up, None));
+        for (status, state) in [
+            (401, State::Up),
+            (403, State::Up),
+            (404, State::Error),
+            (499, State::Up),
+            (500, State::Error),
+            (502, State::Error),
+        ] {
+            assert_eq!(
+                classify(&Err(ureq::Error::StatusCode(status)), false),
+                finding(state, Some(status))
+            );
+        }
+        let timed_out = ureq::Error::Io(std::io::Error::other("timed out"));
+        for silence in [ureq::Error::HostNotFound, timed_out] {
+            assert_eq!(
+                classify(&Err(silence), false),
+                finding(State::Down, None),
+                "silence is down"
+            );
+        }
     }
 
     /// An endpoint that asks for it counts an error status as down: a proxy in
     /// front of a dead service still answers, with a `502`.
     #[test]
     fn an_error_status_is_down_when_the_endpoint_says_so() {
-        assert_eq!(classify(&Ok(()), true), State::Up, "a 200 is still up");
+        assert_eq!(classify(&Ok(()), true), finding(State::Up, None));
         for status in [401, 404, 502, 503] {
-            let errored = Err(ureq::Error::StatusCode(status));
-            assert_eq!(classify(&errored, true), State::Down, "a {status} is down");
+            assert_eq!(
+                classify(&Err(ureq::Error::StatusCode(status)), true),
+                finding(State::Down, Some(status))
+            );
         }
         assert_eq!(
             classify(&Err(ureq::Error::HostNotFound), true),
-            State::Down,
+            finding(State::Down, None),
             "silence is still down"
         );
     }
@@ -629,36 +647,66 @@ mod tests {
     }
 
     /// The streak's start is kept across a round that finds the same state and
-    /// reset when the state turns, so an outage can be said to have lasted.
+    /// reset when the state turns, while the check's own time always moves.
     #[test]
     fn the_streak_start_survives_a_round_of_the_same_state() {
-        let mut cell = Cell::default();
-        observe(&mut cell, State::Up);
-        let up_at = cell.observed.expect("observed").1;
-        // A moment, so a reset would land on a visibly later instant.
-        std::thread::sleep(Duration::from_millis(2));
-        observe(&mut cell, State::Up);
+        let mut slot = None;
+        let mut round = |state, status, second| {
+            observe(&mut slot, finding(state, status), at(second));
+            let seen = slot.expect("observed");
+            (seen.since, seen.checked)
+        };
+        assert_eq!(round(State::Up, None, 0), (at(0), at(0)));
+        assert_eq!(round(State::Up, None, 30), (at(0), at(30)));
+        assert_eq!(round(State::Down, None, 60), (at(60), at(60)));
         assert_eq!(
-            cell.observed.expect("observed").1,
-            up_at,
-            "the same state keeps its streak"
+            round(State::Down, Some(502), 90),
+            (at(60), at(90)),
+            "a proxy that starts answering for a dead service is the same outage"
         );
-        observe(&mut cell, State::Down);
-        let down_at = cell.observed.expect("observed").1;
-        assert_ne!(down_at, up_at, "a turned state starts a new streak");
-        std::thread::sleep(Duration::from_millis(2));
-        observe(&mut cell, State::Down);
+    }
+
+    /// Each state in the words the reader sees, with its own mark.
+    #[test]
+    fn each_state_has_its_own_mark_and_words() {
+        let endpoint = FileEndpoint {
+            label: "api".into(),
+            ..FileEndpoint::default()
+        };
+        let said = |state, status| {
+            let seen = Observation {
+                finding: finding(state, status),
+                since: at(0),
+                checked: at(14 * 60 - 25),
+            };
+            let row = row(&endpoint, Some(seen), at(14 * 60));
+            assert_eq!(row.age, "20s ago");
+            (row.mark, row.state)
+        };
+        assert_eq!(said(State::Up, None), (Mark::Good, "up".into()));
+        assert_eq!(said(State::Up, Some(401)), (Mark::Good, "up (401)".into()));
         assert_eq!(
-            cell.observed.expect("observed").1,
-            down_at,
-            "the same state keeps its streak"
+            said(State::Error, Some(404)),
+            (Mark::Attention, "error 404".into())
         );
+        assert_eq!(
+            said(State::Error, Some(502)),
+            (Mark::Attention, "error 502".into())
+        );
+        assert_eq!(said(State::Down, None), (Mark::Bad, "down 14m".into()));
+        assert_eq!(
+            said(State::Down, Some(502)),
+            (Mark::Bad, "down 14m (502)".into())
+        );
+        let unchecked = row(&endpoint, None, at(0));
+        assert_eq!(unchecked.mark, Mark::Unknown);
+        assert_eq!(unchecked.state, "checking…");
     }
 
     /// How long something has been so, said the way a person says it.
     #[test]
     fn the_duration_is_said_the_way_someone_says_it() {
-        assert_eq!(format_duration(Duration::from_secs(45)), "45s");
+        assert_eq!(format_duration(Duration::from_secs(45)), "<1m");
         assert_eq!(format_duration(Duration::from_secs(60)), "1m");
         assert_eq!(format_duration(Duration::from_mins(14)), "14m");
         assert_eq!(format_duration(Duration::from_hours(2)), "2h");
@@ -680,10 +728,19 @@ mod tests {
         assert_eq!(panel.counter(), None, "an unobserved board says nothing");
         {
             let mut board = panel.board.lock().unwrap();
-            observe(&mut board[0], State::Down);
-            observe(&mut board[1], State::Up);
+            observe(&mut board[0], finding(State::Down, None), Timestamp::now());
+            observe(
+                &mut board[1],
+                finding(State::Error, Some(502)),
+                Timestamp::now(),
+            );
         }
-        assert_eq!(panel.counter().as_deref(), Some("1 down"));
+        assert!(panel.tick(), "a round landed");
+        assert_eq!(
+            panel.counter().as_deref(),
+            Some("1 down"),
+            "an error is not down"
+        );
         panel.list.last_error = Some("disk full".into());
         assert_eq!(
             panel.counter().as_deref(),
@@ -710,23 +767,23 @@ mod tests {
         );
     }
 
-    /// A row carries its label and its mark, and a down row its duration. Built
-    /// offline with a board already filled, so nothing is asked of the network.
+    /// The panel draws its rows, and a tick that moved nothing a reader could
+    /// see does not ask for a repaint.
     #[test]
-    fn a_row_shows_its_label_and_its_mark() {
+    fn the_panel_draws_a_row_for_each_endpoint() {
         let dir = TempDir::new("horizon");
-        let mut panel =
-            HorizonPanel::offline(config_with_endpoints(), dir.join("horizon.toml")).unwrap();
-        {
-            let mut board = panel.board.lock().unwrap();
-            observe(&mut board[0], State::Down);
-            observe(&mut board[1], State::Up);
-        }
+        let mut panel = HorizonPanel::canned(dir.join("horizon.toml")).unwrap();
+        assert!(!panel.tick(), "nothing moved");
         let rows = crate::widgets::testing::screen(&mut panel, 40, 6);
-        let drawn = rows.join("\n");
-        assert!(drawn.contains("api"), "the first row is drawn: {drawn:?}");
-        assert!(drawn.contains("web"), "the second row is drawn: {drawn:?}");
-        assert!(drawn.contains('✗'), "the down row is marked: {drawn:?}");
-        assert!(drawn.contains('●'), "the up row is marked: {drawn:?}");
+        assert_eq!(
+            rows[..5],
+            [
+                "● printer      up                20s ago",
+                "▲ ember trove  error 502         20s ago",
+                "✗ nas          down 14m          20s ago",
+                "✗ camera hub   down 14m (503)    20s ago",
+                "● router       up (401)          20s ago",
+            ]
+        );
     }
 }

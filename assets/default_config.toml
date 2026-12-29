@@ -769,8 +769,8 @@ critical_above_pct = 95     # red at or above this; 0 disables
 # Horizon
 #
 # Whether the endpoints you watch are answering. Each endpoint is one request
-# per round, checked one at a time; the panel recedes while everything is up
-# and turns red only where a server has gone silent.
+# per round, checked one at a time: green is up, amber is a server answering
+# with an error, and red is down, with how long it has been.
 #
 # The list lives in a data file (`horizon.toml` in your data directory), seeded
 # from `endpoints` below on the first run and the truth after that, so
@@ -780,9 +780,9 @@ critical_above_pct = 95     # red at or above this; 0 disables
 # is the permission for the requests it makes, and the endpoints are yours to
 # name. Each is a `{ label, url }` table.
 #
-# Any answer counts as up, an error page included. `errors_are_down = true` on
-# an endpoint counts a status of 400 or above as down: use it for a service
-# behind a proxy, which still answers after the service has died.
+# A 404, or 500 or above, is an error, and any other answer is up, with its
+# status shown. `errors_are_down = true` on an endpoint counts 400 or above as
+# down: for a service behind a proxy, which answers after the service has died.
 # ---------------------------------------------------------------------------
 [horizon]
 # endpoints = [{ label = "example", url = "https://example.com/health", errors_are_down = true }]
