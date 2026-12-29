@@ -5,9 +5,9 @@
 //! is "is anything left unattended?" — here, answered of a repository. The
 //! panel runs `git status` on a thread of its own and shows the answer as
 //! plainly as it can: the branch, whether there are uncommitted changes, and
-//! the commits ahead of or behind the upstream. Nothing here is a countdown or
-//! a ticker; the panel changes when the repository changes, or when a reading
-//! fails.
+//! the commits ahead of or behind the upstream, in the rows [`crate::signal`]
+//! draws for `horizon` too. Nothing here ticks every second: the panel changes
+//! when the repository does, when a reading fails, or as the reading ages.
 //!
 //! The repository is named by `[git].path`, and with none set the panel says
 //! what is missing rather than guessing one — the same answer sky gives for a
@@ -25,6 +25,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use jiff::Timestamp;
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
@@ -33,6 +34,7 @@ use ratatui::widgets::Paragraph;
 
 use crate::config::GitConfig;
 use crate::panel::{Panel, RenderContext};
+use crate::signal::{self, Mark, Row};
 use crate::theme::Theme;
 
 /// The shortest time between two readings, whatever the config says. A reading
@@ -48,10 +50,20 @@ struct GitState {
     branch: Option<String>,
     /// Whether the tree has uncommitted changes.
     dirty: bool,
-    /// Commits ahead of the upstream, when it has one and git counted them.
-    ahead: Option<u32>,
-    /// Commits behind the upstream, when it has one and git counted them.
-    behind: Option<u32>,
+    upstream: Upstream,
+}
+
+/// Where the branch stands against its upstream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Upstream {
+    /// The branch has none.
+    #[default]
+    None,
+    /// One is configured, and its remote-tracking ref does not exist: the
+    /// branch was deleted on the remote, or never pushed to it.
+    Gone,
+    /// It has one, and is this many commits from it.
+    Tracked { ahead: u32, behind: u32 },
 }
 
 /// Why a reading gave no state.
@@ -68,16 +80,22 @@ enum Failure {
 /// — the same rule the weather and quote panels keep.
 #[derive(Debug, Clone, Default)]
 struct Reading {
-    state: Option<GitState>,
+    /// The last state read, and when.
+    state: Option<(GitState, Timestamp)>,
     failure: Option<Failure>,
 }
 
 /// Parse the output of `git status --porcelain --branch`.
 ///
 /// The first line is the branch line — `## <branch>...<upstream> [ahead N,
-/// behind M]` — and every line after it is a changed file, so the tree is dirty
+/// behind M]`, or `[gone]` — and every line after it is a changed file, so the tree is dirty
 /// when any follow. The branch line has forms for a detached HEAD and a repo
 /// with no commits yet; each is read as what it is rather than guessed at.
+///
+/// **Git prints no bracket when both counts are zero**, so a branch level with
+/// its upstream is told from one with none by the `...`, which no branch name
+/// can contain. Reading only the bracket called the usual state after a push
+/// `no upstream` (#369).
 fn parse_status(text: &str) -> GitState {
     let mut state = GitState::default();
     let mut lines = text.lines();
@@ -89,25 +107,33 @@ fn parse_status(text: &str) -> GitState {
         Some((track, rest)) => (track, Some(rest.trim_end_matches(']'))),
         None => (head, None),
     };
-    state.branch = if let Some(local) = track.strip_prefix("No commits yet on ") {
-        Some(local.to_string())
-    } else if track.starts_with("HEAD (") {
-        None
+    let track = track.strip_prefix("No commits yet on ").unwrap_or(track);
+    if track.starts_with("HEAD (") {
+        // Detached: no branch, and so no upstream.
+    } else if let Some((local, _)) = track.split_once("...") {
+        state.branch = Some(local.to_string());
+        state.upstream = read_tracking(bracket.unwrap_or_default());
     } else {
-        Some(track.split("...").next().unwrap_or(track).to_string())
-    };
-    if let Some(bracket) = bracket {
-        for part in bracket.split(',') {
-            let part = part.trim();
-            if let Some(count) = part.strip_prefix("ahead") {
-                state.ahead = count.trim().parse().ok();
-            } else if let Some(count) = part.strip_prefix("behind") {
-                state.behind = count.trim().parse().ok();
-            }
-        }
+        state.branch = Some(track.to_string());
     }
     state.dirty = lines.any(|line| !line.trim().is_empty());
     state
+}
+
+/// Read what the branch line's bracket holds, for a branch with an upstream.
+fn read_tracking(bracket: &str) -> Upstream {
+    let (mut ahead, mut behind) = (0, 0);
+    for part in bracket.split(',').map(str::trim) {
+        if part == "gone" {
+            return Upstream::Gone;
+        }
+        if let Some(count) = part.strip_prefix("ahead ") {
+            ahead = count.parse().unwrap_or(0);
+        } else if let Some(count) = part.strip_prefix("behind ") {
+            behind = count.parse().unwrap_or(0);
+        }
+    }
+    Upstream::Tracked { ahead, behind }
 }
 
 /// Ask `git` for the state of the repository at `path`. Blocks for the length
@@ -135,43 +161,39 @@ fn read(path: &Path) -> Result<GitState, Failure> {
     Ok(parse_status(&stdout))
 }
 
-/// The branch as a label: its name, or that the HEAD is detached.
-fn branch_label(state: &GitState) -> String {
-    state
-        .branch
-        .clone()
-        .unwrap_or_else(|| "detached HEAD".to_string())
-}
-
-/// Whether the tree is clean or has work in it, in a person's words.
-fn worktree_label(state: &GitState) -> &'static str {
-    if state.dirty {
-        "uncommitted changes"
+/// The state as rows: the branch, the files and the remote, each with its own
+/// mark and in a person's words. The branch's row carries the reading's age.
+fn rows(state: &GitState, age: String) -> Vec<Row> {
+    let row = |name: &str, (mark, state): (Mark, String), age| Row {
+        mark,
+        name: name.to_string(),
+        state,
+        age,
+    };
+    let branch = match &state.branch {
+        Some(branch) => (Mark::Subject, branch.clone()),
+        None => (Mark::Attention, "detached HEAD".to_string()),
+    };
+    let files = if state.dirty {
+        (Mark::Attention, "uncommitted changes".to_string())
     } else {
-        "clean"
-    }
-}
-
-/// The distance to the upstream, or that there is none. `0 ahead, 0 behind`
-/// is said as "up to date", which is what it is.
-fn tracking_label(state: &GitState) -> String {
-    match (state.ahead, state.behind) {
-        (None, None) => "no upstream".to_string(),
-        (ahead, behind) => {
-            let mut parts = Vec::new();
-            if let Some(count) = ahead.filter(|&count| count > 0) {
-                parts.push(format!("{count} ahead"));
-            }
-            if let Some(count) = behind.filter(|&count| count > 0) {
-                parts.push(format!("{count} behind"));
-            }
-            if parts.is_empty() {
-                "up to date".to_string()
-            } else {
-                parts.join(", ")
-            }
-        }
-    }
+        (Mark::Good, "clean".to_string())
+    };
+    let remote = match state.upstream {
+        Upstream::None => (Mark::Unknown, "no upstream".to_string()),
+        Upstream::Gone => (Mark::Attention, "upstream gone".to_string()),
+        Upstream::Tracked { ahead, behind } => match (ahead, behind) {
+            (0, 0) => (Mark::Good, "up to date".to_string()),
+            (ahead, 0) => (Mark::Attention, format!("{ahead} ahead")),
+            (0, behind) => (Mark::Attention, format!("{behind} behind")),
+            _ => (Mark::Attention, format!("{ahead} ahead, {behind} behind")),
+        },
+    };
+    vec![
+        row("branch", branch, age),
+        row("files", files, String::new()),
+        row("remote", remote, String::new()),
+    ]
 }
 
 /// The git panel.
@@ -191,6 +213,8 @@ pub struct GitPanel {
     stop: Arc<AtomicBool>,
     /// The reading as of the last tick, which is what is drawn.
     shown: Reading,
+    /// How old that reading is, in words, as of the last tick.
+    age: String,
 }
 
 impl GitPanel {
@@ -214,7 +238,7 @@ impl GitPanel {
                             let mut slot = shared.lock().unwrap_or_else(PoisonError::into_inner);
                             match reading {
                                 Ok(state) => {
-                                    slot.state = Some(state);
+                                    slot.state = Some((state, Timestamp::now()));
                                     slot.failure = None;
                                 }
                                 // The last state stays: old and marked old is
@@ -249,6 +273,7 @@ impl GitPanel {
             seen: 0,
             stop: Arc::default(),
             shown: Reading::default(),
+            age: String::new(),
         }
     }
 
@@ -258,14 +283,20 @@ impl GitPanel {
     pub(crate) fn canned(config: GitConfig) -> Self {
         let mut panel = Self::idle(config);
         panel.shown = Reading {
-            state: Some(GitState {
-                branch: Some("main".into()),
-                dirty: true,
-                ahead: Some(2),
-                behind: Some(1),
-            }),
+            state: Some((
+                GitState {
+                    branch: Some("main".into()),
+                    dirty: true,
+                    upstream: Upstream::Tracked {
+                        ahead: 2,
+                        behind: 1,
+                    },
+                },
+                Timestamp::now() - Duration::from_secs(20),
+            )),
             failure: None,
         };
+        panel.age = panel.age_at(Timestamp::now());
         panel
     }
 
@@ -283,6 +314,16 @@ impl GitPanel {
         self.shown = fresh;
     }
 
+    /// How old the reading on screen is at `now`, or nothing without one.
+    fn age_at(&self, now: Timestamp) -> String {
+        self.shown
+            .state
+            .as_ref()
+            .map_or_else(String::new, |(_, at)| {
+                signal::ago(signal::elapsed(*at, now))
+            })
+    }
+
     /// The lines the panel draws, at `width`. A failed reading says why; a good
     /// one says the branch, the tree and the distance to the upstream.
     fn lines(&self, width: u16, theme: &Theme) -> Vec<Line<'static>> {
@@ -296,15 +337,11 @@ impl GitPanel {
         match (&self.shown.failure, &self.shown.state) {
             (Some(failure), _) => {
                 vec![text(
-                    failure_text(failure),
+                    format!("{} {}", Mark::Attention.symbol(), failure_text(failure)),
                     Style::default().fg(theme.warning),
                 )]
             }
-            (None, Some(state)) => vec![
-                text(branch_label(state), Style::default().fg(theme.text)),
-                text(worktree_label(state).to_string(), muted),
-                text(tracking_label(state), muted),
-            ],
+            (None, Some((state, _))) => signal::lines(&rows(state, self.age.clone()), width, theme),
             (None, None) if self.repo.is_none() => vec![
                 text("No repository set.".to_string(), muted),
                 text(
@@ -346,12 +383,15 @@ impl Panel for GitPanel {
 
     fn tick(&mut self) -> bool {
         let generation = self.generation.load(Ordering::Acquire);
-        if generation == self.seen {
-            return false;
+        let moved = generation != self.seen;
+        if moved {
+            self.seen = generation;
+            self.collect();
         }
-        self.seen = generation;
-        self.collect();
-        true
+        let age = self.age_at(Timestamp::now());
+        let aged = age != self.age;
+        self.age = age;
+        moved || aged
     }
 
     fn render(&mut self, frame: &mut Frame, area: Rect, ctx: RenderContext<'_>) {
@@ -368,78 +408,65 @@ mod tests {
     use super::*;
     use crate::widgets::testing::screen;
 
-    /// The parser reads the shapes `git status --porcelain --branch` prints.
-    #[test]
-    fn the_branch_line_is_read_into_a_state() {
-        let state = parse_status("## main...origin/main [ahead 2, behind 1]\n");
-        assert_eq!(state.branch.as_deref(), Some("main"));
-        assert_eq!(state.ahead, Some(2));
-        assert_eq!(state.behind, Some(1));
-        assert!(!state.dirty, "no files followed, so the tree is clean");
-
-        let state = parse_status("## feature/x\n M src/main.rs\n");
-        assert_eq!(state.branch.as_deref(), Some("feature/x"));
-        assert!(state.dirty, "a file followed, so the tree is dirty");
-        assert_eq!(state.ahead, None, "no upstream was named");
-
-        let state = parse_status("## HEAD (no branch)\n");
-        assert_eq!(state.branch, None, "a detached HEAD has no branch");
-
-        let state = parse_status("## No commits yet on main\n");
-        assert_eq!(state.branch.as_deref(), Some("main"));
-
-        let state = parse_status("## main...origin/main\n");
-        assert_eq!(state.branch.as_deref(), Some("main"));
-        assert_eq!(state.ahead, None);
-        assert_eq!(state.behind, None);
+    /// What the panel says of a `git status`, from the bytes git prints to the
+    /// marks and words on screen. Tested end to end because #369 was two halves
+    /// that were each tested and did not meet.
+    fn said(status: &str) -> [(Mark, String); 3] {
+        let rows = rows(&parse_status(status), String::new());
+        let names: Vec<&str> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names, ["branch", "files", "remote"]);
+        let said: Vec<_> = rows.into_iter().map(|r| (r.mark, r.state)).collect();
+        said.try_into().unwrap()
     }
 
-    /// The labels say the state the way a person does.
     #[test]
-    fn the_labels_say_the_state_the_way_someone_says_them() {
-        let state =
-            |branch: Option<&str>, dirty: bool, ahead: Option<u32>, behind: Option<u32>| GitState {
-                branch: branch.map(str::to_string),
-                dirty,
-                ahead,
-                behind,
-            };
-        assert_eq!(
-            branch_label(&state(Some("main"), false, None, None)),
-            "main"
-        );
-        assert_eq!(
-            branch_label(&state(None, false, None, None)),
-            "detached HEAD"
-        );
-        assert_eq!(
-            worktree_label(&state(Some("main"), true, None, None)),
-            "uncommitted changes"
-        );
-        assert_eq!(
-            worktree_label(&state(Some("main"), false, None, None)),
-            "clean"
-        );
-        assert_eq!(
-            tracking_label(&state(Some("main"), false, Some(2), Some(1))),
-            "2 ahead, 1 behind"
-        );
-        assert_eq!(
-            tracking_label(&state(Some("main"), false, Some(0), Some(3))),
-            "3 behind"
-        );
-        assert_eq!(
-            tracking_label(&state(Some("main"), false, Some(4), Some(0))),
-            "4 ahead"
-        );
-        assert_eq!(
-            tracking_label(&state(Some("main"), false, Some(0), Some(0))),
-            "up to date"
-        );
-        assert_eq!(
-            tracking_label(&state(Some("main"), false, None, None)),
-            "no upstream"
-        );
+    fn every_branch_line_git_prints_is_said_as_what_it_is() {
+        use Mark::{Attention, Good, Subject, Unknown};
+        for (line, branch, remote) in [
+            // Level with its upstream: git prints no bracket at all.
+            ("main...origin/main", "main", (Good, "up to date")),
+            (
+                "main...origin/main [ahead 4]",
+                "main",
+                (Attention, "4 ahead"),
+            ),
+            (
+                "main...origin/main [behind 3]",
+                "main",
+                (Attention, "3 behind"),
+            ),
+            (
+                "main...origin/main [ahead 2, behind 1]",
+                "main",
+                (Attention, "2 ahead, 1 behind"),
+            ),
+            (
+                "main...origin/main [gone]",
+                "main",
+                (Attention, "upstream gone"),
+            ),
+            ("feature/x", "feature/x", (Unknown, "no upstream")),
+            ("No commits yet on main", "main", (Unknown, "no upstream")),
+            // A fresh clone of an empty repository.
+            (
+                "No commits yet on main...origin/main [gone]",
+                "main",
+                (Attention, "upstream gone"),
+            ),
+        ] {
+            let [b, f, r] = said(&format!("## {line}\n"));
+            assert_eq!(b, (Subject, branch.to_string()), "{line}");
+            assert_eq!(f, (Good, "clean".to_string()), "{line}");
+            assert_eq!(r, (remote.0, remote.1.to_string()), "{line}");
+        }
+    }
+
+    #[test]
+    fn a_detached_head_and_a_changed_file_are_said() {
+        let [branch, files, remote] = said("## HEAD (no branch)\n M src/main.rs\n");
+        assert_eq!(branch, (Mark::Attention, "detached HEAD".into()));
+        assert_eq!(files, (Mark::Attention, "uncommitted changes".into()));
+        assert_eq!(remote, (Mark::Unknown, "no upstream".into()));
     }
 
     /// With no repository named, the panel says what is missing rather than
@@ -457,9 +484,14 @@ mod tests {
     fn the_canned_panel_draws_its_state() {
         let mut panel = GitPanel::canned(GitConfig::default());
         let rows = screen(&mut panel, 50, 6);
-        assert_eq!(rows[0], "main");
-        assert_eq!(rows[1], "uncommitted changes");
-        assert_eq!(rows[2], "2 ahead, 1 behind");
+        assert_eq!(
+            rows[..3],
+            [
+                "◆ branch  main                             20s ago",
+                "▲ files   uncommitted changes",
+                "▲ remote  2 ahead, 1 behind",
+            ]
+        );
     }
 
     /// A reading that failed says why, and keeps the last state for when the
@@ -472,7 +504,7 @@ mod tests {
             failure: Some(Failure::Missing),
         };
         let rows = screen(&mut panel, 50, 6);
-        assert_eq!(rows[0], "git not found on your PATH");
+        assert_eq!(rows[0], "▲ git not found on your PATH");
     }
 
     /// The interval is floored, so a config that asks for more often than the

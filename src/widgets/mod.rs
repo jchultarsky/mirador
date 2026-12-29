@@ -654,13 +654,7 @@ mod tests {
             ),
             (
                 "horizon",
-                Box::new(
-                    horizon::HorizonPanel::offline(
-                        config.horizon.clone(),
-                        dir.join("horizon.toml"),
-                    )
-                    .unwrap(),
-                ),
+                Box::new(horizon::HorizonPanel::canned(dir.join("horizon.toml")).unwrap()),
             ),
             // The git panel runs `git status` on a thread when a repository is
             // named; the canned form has a worked-on repository and no thread.

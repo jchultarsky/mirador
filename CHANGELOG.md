@@ -9,12 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **A horizon endpoint can count error replies as down.** The panel calls any
+- **A horizon endpoint can count error replies as down.** The panel called any
   answer up, so a service behind a reverse proxy stayed up after it died,
   because the proxy still answered with a `502`. `errors_are_down = true` on an
   endpoint, in `horizon.toml` or in `[horizon].endpoints`, counts a status of
-  400 or above as down. It is off by default, so an endpoint you already watch
-  reads as it did.
+  400 or above as down. It is off by default.
+
+### Changed
+
+- **The horizon and git panels are redrawn, with one look between them.** Each
+  row is a coloured mark, a name and the state in words, and every mark has its
+  own shape, so nothing rests on colour alone. In `horizon` an endpoint is green
+  and `up`, amber and `error 502` when the server answers with a status of 500
+  or above, or red and `down 14m`, and each row says how long ago it was
+  checked. An endpoint that answers with a 4xx is still up, with the status
+  beside it. In `git` the branch, the files and the remote have a row each.
+
+### Fixed
+
+- **The git panel no longer says `no upstream` when the branch is up to date**
+  ([#369](https://github.com/jchultarsky/mirador/issues/369)). An upstream whose
+  branch no longer exists reads `upstream gone`, and a fresh clone of an empty
+  repository shows its branch as `main` rather than `main...origin/main`.
 
 ## [1.27.0] - 2026-12-28
 

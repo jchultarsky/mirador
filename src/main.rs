@@ -34,6 +34,7 @@ mod prompt;
 mod quote;
 mod samples;
 mod selection;
+mod signal;
 mod state;
 mod store;
 mod task;
