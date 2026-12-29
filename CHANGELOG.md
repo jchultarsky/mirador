@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A horizon endpoint can count error replies as down.** The panel calls any
+  answer up, so a service behind a reverse proxy stayed up after it died,
+  because the proxy still answered with a `502`. `errors_are_down = true` on an
+  endpoint, in `horizon.toml` or in `[horizon].endpoints`, counts a status of
+  400 or above as down. It is off by default, so an endpoint you already watch
+  reads as it did.
+
 ## [1.27.0] - 2026-12-28
 
 ### Added

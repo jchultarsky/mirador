@@ -1352,7 +1352,7 @@ rather than failing quietly.
 | `temperature` | The hottest sensor with its history, and every sensor's now and peak — where the platform reports them; not placed by default |
 | `host` | The machine itself: name, system, kernel, model, processor, memory and uptime, beside the system's logo; not placed by default |
 | `limits` | How much of your AI plans' limits is used, how much of their time has gone, and when they reset; not placed by default |
-| `horizon` | Whether the endpoints you name are answering, and how long any that are down have been; not placed by default |
+| `horizon` | Whether the endpoints you name are answering, and how long any that are down have been; any reply counts as up unless the endpoint sets `errors_are_down = true`; not placed by default |
 | `git` | The state of one repository: the branch, whether the tree is dirty, and how far it is from its upstream; not placed by default |
 | `countdown` | A list of named future dates and how many days are left to each; not placed by default |
 
