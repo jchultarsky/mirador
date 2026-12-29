@@ -172,6 +172,9 @@ pub struct HorizonEndpoint {
     pub label: String,
     /// The URL checked for liveness.
     pub url: String,
+    /// Count an error status, 400 and above, as down. Off by default, when any
+    /// answer at all is up.
+    pub errors_are_down: bool,
 }
 
 /// Horizon panel settings: whether the endpoints you watch are answering.

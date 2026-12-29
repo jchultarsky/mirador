@@ -779,9 +779,13 @@ critical_above_pct = 95     # red at or above this; 0 disables
 # `endpoints` is empty and this panel is not in the default layout: placing it
 # is the permission for the requests it makes, and the endpoints are yours to
 # name. Each is a `{ label, url }` table.
+#
+# Any answer counts as up, an error page included. `errors_are_down = true` on
+# an endpoint counts a status of 400 or above as down: use it for a service
+# behind a proxy, which still answers after the service has died.
 # ---------------------------------------------------------------------------
 [horizon]
-# endpoints = [{ label = "example", url = "https://example.com/health" }]
+# endpoints = [{ label = "example", url = "https://example.com/health", errors_are_down = true }]
 # file      = "~/notes/horizon.toml"
 # refresh_secs = 30
 

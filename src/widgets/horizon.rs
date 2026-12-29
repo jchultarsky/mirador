@@ -21,12 +21,18 @@
 //!
 //! # What counts as up
 //!
-//! Any answer is an answer. A `200` and a `503` both mean the server is alive;
-//! only the absence of an answer — a timeout, a refused connect, a name that
+//! Any answer is an answer, unless the endpoint says otherwise. A `200` and a
+//! `503` both mean the server is alive; only the absence of an answer — a timeout, a refused connect, a name that
 //! does not resolve — is down. So a malformed URL, which `ureq` refuses before
 //! it ever leaves, reads as down rather than as an error the panel would have
 //! to invent a word for. That is a known limitation: the panel cannot tell a
 //! bad URL from a dead host, and says nothing either way.
+//!
+//! `errors_are_down = true` on an endpoint makes a status of 400 or above down
+//! too. A service behind a reverse proxy needs it: when the service dies the
+//! proxy still answers, with a `502`, and the row would stay up through exactly
+//! the outage it was put there to show. It is set per endpoint because another
+//! may answer `401` to everyone without a password and be perfectly well.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -59,12 +65,13 @@ const MIN_REFRESH_SECS: u64 = 30;
 /// Whether an endpoint answered.
 ///
 /// Two states and no third: a server that answers with an error is still
-/// answering, so it is up. Only silence is down.
+/// answering, so it is up unless its endpoint sets `errors_are_down`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
-    /// The server answered — even with an error status.
+    /// The server answered, and the answer counts.
     Up,
-    /// It did not: no answer, a timeout, a refused connect.
+    /// It did not: no answer, a timeout, a refused connect, or an error status
+    /// from an endpoint that counts those.
     Down,
 }
 
@@ -96,6 +103,8 @@ struct FileEndpoint {
     label: String,
     /// The URL checked for liveness.
     url: String,
+    /// Count an error status as down; see the module note.
+    errors_are_down: bool,
 }
 
 /// The horizon file's shape. Owned when read and borrowed when written, so a
@@ -140,6 +149,7 @@ impl HorizonList {
                     .map(|e| FileEndpoint {
                         label: e.label.clone(),
                         url: e.url.clone(),
+                        errors_are_down: e.errors_are_down,
                     })
                     .collect(),
                 !seed.is_empty(),
@@ -312,11 +322,13 @@ fn row(endpoint: &FileEndpoint, cell: &Cell, width: u16, theme: &Theme) -> Line<
 
 /// Whether a completed check is up or down. Any answer is an answer — a `200`
 /// and a `503` both mean the server is alive — so only the absence of one is
-/// down. A malformed URL, which `ureq` refuses before it leaves, lands here as
+/// down, unless `errors_are_down` asks for an error status to count. `ureq`
+/// reports a status of 400 or above as `StatusCode`. A malformed URL, which `ureq` refuses before it leaves, lands here as
 /// down; see the module note.
-fn classify(result: &Result<(), ureq::Error>) -> State {
+fn classify(result: &Result<(), ureq::Error>, errors_are_down: bool) -> State {
     match result {
-        Ok(()) | Err(ureq::Error::StatusCode(_)) => State::Up,
+        Ok(()) => State::Up,
+        Err(ureq::Error::StatusCode(_)) if !errors_are_down => State::Up,
         Err(_) => State::Down,
     }
 }
@@ -352,7 +364,8 @@ fn fetch_loop(
         }
         for (index, endpoint) in endpoints.iter().enumerate() {
             let result = check(&endpoint.url);
-            update(board, generation, index, &result);
+            let state = classify(&result, endpoint.errors_are_down);
+            update(board, generation, index, state);
             if stop.load(Ordering::Relaxed) {
                 return;
             }
@@ -363,15 +376,9 @@ fn fetch_loop(
     }
 }
 
-/// Merge one endpoint's result into the shared board, ignoring an index that
+/// Merge one endpoint's state into the shared board, ignoring an index that
 /// is no longer there.
-fn update(
-    board: &Arc<Mutex<Board>>,
-    generation: &Arc<AtomicU64>,
-    index: usize,
-    result: &Result<(), ureq::Error>,
-) {
-    let state = classify(result);
+fn update(board: &Arc<Mutex<Board>>, generation: &Arc<AtomicU64>, index: usize, state: State) {
     {
         let mut guard = board.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(cell) = guard.get_mut(index) {
@@ -528,10 +535,12 @@ mod tests {
                 HorizonEndpoint {
                     label: "api".into(),
                     url: "https://example.test/api".into(),
+                    errors_are_down: true,
                 },
                 HorizonEndpoint {
                     label: "web".into(),
                     url: "https://example.test/web".into(),
+                    errors_are_down: false,
                 },
             ],
             file: None,
@@ -555,22 +564,68 @@ mod tests {
     }
 
     /// Any answer is up — a `200` and a `503` both mean the server is alive —
-    /// and only the absence of an answer is down.
+    /// and only the absence of an answer is down, for an endpoint that has not
+    /// asked for anything stricter.
     #[test]
     fn any_answer_is_up_and_only_silence_is_down() {
         let answered: Result<(), ureq::Error> = Ok(());
-        assert_eq!(classify(&answered), State::Up, "a 200 is an answer");
+        assert_eq!(classify(&answered, false), State::Up, "a 200 is an answer");
         let errored: Result<(), ureq::Error> = Err(ureq::Error::StatusCode(503));
-        assert_eq!(classify(&errored), State::Up, "a 503 is still an answer");
+        assert_eq!(
+            classify(&errored, false),
+            State::Up,
+            "a 503 is still an answer"
+        );
         let unresolvable: Result<(), ureq::Error> = Err(ureq::Error::HostNotFound);
         assert_eq!(
-            classify(&unresolvable),
+            classify(&unresolvable, false),
             State::Down,
             "a name that does not resolve is down"
         );
         let timed_out: Result<(), ureq::Error> =
             Err(ureq::Error::Io(std::io::Error::other("timed out")));
-        assert_eq!(classify(&timed_out), State::Down, "a timeout is down");
+        assert_eq!(
+            classify(&timed_out, false),
+            State::Down,
+            "a timeout is down"
+        );
+    }
+
+    /// An endpoint that asks for it counts an error status as down: a proxy in
+    /// front of a dead service still answers, with a `502`.
+    #[test]
+    fn an_error_status_is_down_when_the_endpoint_says_so() {
+        assert_eq!(classify(&Ok(()), true), State::Up, "a 200 is still up");
+        for status in [401, 404, 502, 503] {
+            let errored = Err(ureq::Error::StatusCode(status));
+            assert_eq!(classify(&errored, true), State::Down, "a {status} is down");
+        }
+        assert_eq!(
+            classify(&Err(ureq::Error::HostNotFound), true),
+            State::Down,
+            "silence is still down"
+        );
+    }
+
+    /// The setting reaches the list from the config's seed and from the file it
+    /// was saved to, and a file written before it existed reads as off.
+    #[test]
+    fn errors_are_down_survives_the_seed_and_the_file() {
+        let dir = TempDir::new("horizon");
+        let path = dir.join("horizon.toml");
+        let flags = |list: &HorizonList| -> Vec<bool> {
+            list.endpoints().iter().map(|e| e.errors_are_down).collect()
+        };
+        let mut seeded = HorizonList::load(&path, &config_with_endpoints().endpoints).unwrap();
+        assert_eq!(flags(&seeded), [true, false], "seeded from the config");
+        seeded.save().unwrap();
+        let read = HorizonList::load(&path, &[]).unwrap();
+        assert_eq!(flags(&read), [true, false], "read back from the file");
+
+        let old = "format = 1\n[[endpoints]]\nlabel = \"a\"\nurl = \"https://a.test\"\n";
+        std::fs::write(&path, old).unwrap();
+        let read = HorizonList::load(&path, &[]).unwrap();
+        assert_eq!(flags(&read), [false], "an older file keeps its meaning");
     }
 
     /// The streak's start is kept across a round that finds the same state and
