@@ -26,7 +26,8 @@ enum Method {
 
 /// Update this installation and wait for the owning installer to finish.
 pub fn run() -> Result<()> {
-    let current = std::env::current_exe().context("finding the running mirador executable")?;
+    let current =
+        resolve(std::env::current_exe().context("finding the running mirador executable")?);
     let method = method(&current)?;
 
     #[cfg(windows)]
@@ -46,7 +47,21 @@ pub fn run() -> Result<()> {
 pub fn cleanup_stale() {
     #[cfg(windows)]
     if let Ok(current) = std::env::current_exe() {
-        let _ = std::fs::remove_file(backup_path(&current));
+        let _ = std::fs::remove_file(backup_path(&resolve(current)));
+    }
+}
+
+/// The file behind a symlink, since that is the copy an updater has to replace.
+///
+/// Linux already reports the real file as the running executable. macOS reports
+/// the link, so a link in `/usr/local/bin` to a source checkout's build looked
+/// like a Cargo installation at `/usr/local`. A path that is not a link is left
+/// alone, because resolving one on Windows rewrites it in the `\\?\` form.
+fn resolve(current: PathBuf) -> PathBuf {
+    if current.is_symlink() {
+        std::fs::canonicalize(&current).unwrap_or(current)
+    } else {
+        current
     }
 }
 
@@ -62,10 +77,21 @@ fn method(current: &Path) -> Result<Method> {
     let root = cargo_root(current).ok_or_else(|| {
         anyhow::anyhow!(
             "this copy has no installer updater beside it and is not in a Cargo bin directory.\n\n\
-             Re-run mirador's installer, or update it with the package manager that put {} here.",
+             Re-run mirador's installer, or update it with the package manager or source \
+             checkout that put {} here.",
             current.display()
         )
     })?;
+    // Asked before Cargo is, because `cargo install --list` creates this file
+    // when it is missing: it fails in a root the reader cannot write, and
+    // leaves an empty receipt behind in one they can.
+    let receipt = root.join(".crates.toml");
+    if !receipt
+        .try_exists()
+        .with_context(|| format!("checking for {}", receipt.display()))?
+    {
+        return Err(not_from_crates_io(current));
+    }
     let output = Command::new("cargo")
         .args(["install", "--list", "--root"])
         .arg(&root)
@@ -78,21 +104,26 @@ fn method(current: &Path) -> Result<Method> {
         })?;
     if !output.status.success() {
         anyhow::bail!(
-            "Cargo could not inspect the installation at {} ({}).",
+            "Cargo could not inspect the installation at {} ({}).\n\n{}",
             root.display(),
-            output.status
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
         );
     }
     let installed = String::from_utf8_lossy(&output.stdout);
     if !crates_io_owns_mirador(&installed) {
-        anyhow::bail!(
-            "this copy has no installer updater, and Cargo does not record it as a crates.io install.\n\n\
-             Update it with the package manager or source checkout that put {} here.",
-            current.display()
-        );
+        return Err(not_from_crates_io(current));
     }
 
     Ok(Method::Cargo { root })
+}
+
+fn not_from_crates_io(current: &Path) -> anyhow::Error {
+    anyhow::anyhow!(
+        "this copy has no installer updater, and Cargo does not record it as a crates.io install.\n\n\
+         Update it with the package manager or source checkout that put {} here.",
+        current.display()
+    )
 }
 
 fn cargo_root(current: &Path) -> Option<PathBuf> {
@@ -292,6 +323,40 @@ mod tests {
         std::fs::write(&updater, b"updater").unwrap();
 
         assert_eq!(method(&current).unwrap(), Method::Installer(updater));
+    }
+
+    #[test]
+    fn a_bin_directory_without_a_cargo_receipt_is_not_a_cargo_install() {
+        let dir = TempDir::new("upgrade-no-receipt");
+        let bin = dir.join("bin");
+        std::fs::create_dir(&bin).unwrap();
+
+        let error = method(&bin.join("mirador")).unwrap_err().to_string();
+        assert!(error.contains("does not record it"), "{error}");
+        // Asking Cargo would have created one.
+        assert!(!dir.join(".crates.toml").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_a_bin_directory_is_judged_by_the_file_it_points_at() {
+        let dir = TempDir::new("upgrade-link");
+        let build = dir.join("checkout");
+        let bin = dir.join("bin");
+        std::fs::create_dir(&build).unwrap();
+        std::fs::create_dir(&bin).unwrap();
+        let real = build.join("mirador");
+        std::fs::write(&real, b"mirador").unwrap();
+        let link = bin.join("mirador");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        let resolved = resolve(link);
+        assert_eq!(resolved, std::fs::canonicalize(&real).unwrap());
+        let error = method(&resolved).unwrap_err().to_string();
+        assert!(error.contains("not in a Cargo bin directory"), "{error}");
+        assert!(error.contains("checkout"), "{error}");
+        // A file that is not a link keeps the path it was given.
+        assert_eq!(resolve(real.clone()), real);
     }
 
     #[cfg(windows)]

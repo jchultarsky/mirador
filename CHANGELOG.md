@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`mirador --update` no longer takes every `bin` directory for a Cargo
+  installation.** On macOS a link in `/usr/local/bin` to a build from source
+  ended in `Cargo could not inspect the installation at /usr/local`. mirador
+  now follows the link to the real file, and asks Cargo only where Cargo has
+  installed something, so a copy it cannot update says who should. When Cargo
+  does fail, its own message is shown.
+
 ## [1.28.0] - 2026-12-28
 
 ### Added
