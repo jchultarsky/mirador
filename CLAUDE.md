@@ -570,9 +570,9 @@ shows both.
 **Git.** The owner asked for the repository's name and for several at once
 (2026-12-30), with something livelier than words, hence the sparkline. Rows keep
 the config's order, unless the list is too long for the panel: then the
-unfinished come first, so none is out of sight unnoticed. There is no counter in the frame and no alert: a repository
-being worked on is nearly always unfinished, and a light that is always lit is
-furniture. mirador does not fetch, so the remote's row carries the age of the
+unfinished come first, so none is out of sight unnoticed. There is no counter in
+the frame and no alert: a repository being worked on is nearly always
+unfinished, and a light that is always lit is furniture. mirador does not fetch, so the remote's row carries the age of the
 last fetch and the list says `clean`, never `up to date`. Always pass
 `--no-optional-locks`: a plain `git status` rewrites the index.
 
@@ -1053,7 +1053,7 @@ implementing what an old issue says.
 
 ## Releasing
 
-- **`1.28.0` is released**, on GitHub with binaries for macOS arm64 and x86-64,
+- **`1.29.0` is released**, on GitHub with binaries for macOS arm64 and x86-64,
   Linux x86-64 and aarch64, and Windows x86-64, and on crates.io. A test holds
   this line to `Cargo.toml`. What each release carried is in `CHANGELOG.md`.
 
