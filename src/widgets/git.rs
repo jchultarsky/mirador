@@ -757,7 +757,7 @@ impl GitPanel {
             path: None,
             repos: found
                 .iter()
-                .map(|(name, _)| Path::new("/code").join(name))
+                .map(|(name, _)| PathBuf::from(format!("/code/{name}")))
                 .collect(),
             ..config
         });

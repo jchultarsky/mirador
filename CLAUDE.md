@@ -569,7 +569,8 @@ shows both.
 
 **Git.** The owner asked for the repository's name and for several at once
 (2026-12-30), with something livelier than words, hence the sparkline. Rows keep
-the config's order. There is no counter in the frame and no alert: a repository
+the config's order, unless the list is too long for the panel: then the
+unfinished come first, so none is out of sight unnoticed. There is no counter in the frame and no alert: a repository
 being worked on is nearly always unfinished, and a light that is always lit is
 furniture. mirador does not fetch, so the remote's row carries the age of the
 last fetch and the list says `clean`, never `up to date`. Always pass
