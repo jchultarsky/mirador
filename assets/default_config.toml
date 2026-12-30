@@ -792,18 +792,26 @@ critical_above_pct = 95     # red at or above this; 0 disables
 # ---------------------------------------------------------------------------
 # Git
 #
-# The state of one repository at a glance: the branch, whether the tree is
-# dirty, and how far it is ahead of or behind its upstream. Not in the default
-# layout, because it watches a repository you have to name — `w` switches it
-# on, and until you do, `git` is never run.
+# What is unfinished in the repositories you name: uncommitted files, commits to
+# push or pull, and when each was last touched, with its recent commits drawn
+# beside it. Not in the default layout, because you have to name them: `w`
+# switches it on, and until you do, `git` is never run.
 #
-# mirador runs `git status` and reads what it prints. It never writes to the
-# repository, never pushes and never fetches; a reading touches no network.
-# `path` names the repository, and a leading `~` expands to your home.
+# mirador reads what `git` prints. It never writes to a repository, never pushes
+# and never fetches, so what is left to pull is only as fresh as your last fetch.
+# `repos` lists the folders, in the order you want them, and a leading `~`
+# expands to your home. `path`, for a single one, still works.
 # ---------------------------------------------------------------------------
 [git]
-# path       = "~/code/my-project"
+# repos      = ["~/code/my-project", "~/code/another"]
 refresh_secs = 30   # seconds between readings; thirty is also the floor
+
+# The panel's own keys, written as under [keys] at the end of this file.
+[git.keys]
+# up    = ["up", "k"]
+# down  = ["down", "j"]
+# first = ["g", "home"]
+# last  = ["G", "end"]
 
 # ---------------------------------------------------------------------------
 # Countdown

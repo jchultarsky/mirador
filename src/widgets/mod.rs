@@ -177,6 +177,12 @@ pub const KEY_SCOPES: &[KeyScope] = &[
         keys_mut: |config| &mut config.limits.keys,
         listing: |keys| limits::keymap(keys).map(|map| map.listing()),
     },
+    KeyScope {
+        widget: "git",
+        keys: |config| &config.git.keys,
+        keys_mut: |config| &mut config.git.keys,
+        listing: |keys| git::keymap(keys).map(|map| map.listing()),
+    },
 ];
 
 /// Whether `name` refers to a widget mirador knows how to build.
@@ -656,8 +662,8 @@ mod tests {
                 "horizon",
                 Box::new(horizon::HorizonPanel::canned(dir.join("horizon.toml")).unwrap()),
             ),
-            // The git panel runs `git status` on a thread when a repository is
-            // named; the canned form has a worked-on repository and no thread.
+            // The git panel runs `git` on a thread for each repository named;
+            // the canned form has a list of them and no threads.
             ("git", Box::new(git::GitPanel::canned(config.git.clone()))),
             // The countdown panel starts no thread and fetches nothing; its
             // constructor reads its own file, so `new` is the offline form.

@@ -51,7 +51,7 @@ impl Mark {
     }
 
     /// The colour of the symbol.
-    fn color(self, theme: &Theme) -> Color {
+    pub fn color(self, theme: &Theme) -> Color {
         match self {
             Self::Good => theme.success,
             Self::Attention => theme.warning,
@@ -63,7 +63,7 @@ impl Mark {
 
     /// The colour of the words beside it: the symbol's, except that a subject
     /// is body text.
-    fn text_color(self, theme: &Theme) -> Color {
+    pub fn text_color(self, theme: &Theme) -> Color {
         match self {
             Self::Subject => theme.text,
             _ => self.color(theme),

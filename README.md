@@ -1140,6 +1140,7 @@ default, and the key map below shows them too:
 | `[temperature.keys]` | `units` |
 | `[host.keys]` | `logo` |
 | `[limits.keys]` | `refresh` |
+| `[git.keys]` | `up` `down` `first` `last` |
 
 ```toml
 [todo.keys]
@@ -1353,7 +1354,7 @@ rather than failing quietly.
 | `host` | The machine itself: name, system, kernel, model, processor, memory and uptime, beside the system's logo; not placed by default |
 | `limits` | How much of your AI plans' limits is used, how much of their time has gone, and when they reset; not placed by default |
 | `horizon` | Whether the endpoints you name are answering: `up`, `error 502` when the server answers with an error of its own or `error 404` when nothing is at that address, or `down 14m`, and how long ago each was checked; `errors_are_down = true` on an endpoint counts an error reply as down; not placed by default |
-| `git` | The state of one repository: the branch, whether there are uncommitted changes, and whether it is ahead of, behind or up to date with its upstream; not placed by default |
+| `git` | The repositories you name in `[git] repos`: the branch, uncommitted files, commits to push or pull as of your last fetch, recent commits as a sparkline, and when each was last touched. One repository on its own gets a 30-day chart; not placed by default |
 | `countdown` | A list of named future dates and how many days are left to each; not placed by default |
 
 ### External panels (optional)
