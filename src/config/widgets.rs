@@ -208,25 +208,33 @@ impl Default for HorizonConfig {
 
 /// Git panel settings.
 ///
-/// The panel watches one repository and shows its state at a glance: the
-/// branch, whether the tree is dirty, and how far it is ahead of or behind
-/// its upstream. The repository is named by `path`; with none set the panel
-/// says what is missing rather than guessing one, the same answer sky gives
-/// for a place it was not told.
+/// The panel watches the repositories named here and shows what is unfinished in
+/// each: uncommitted files, and commits to push or pull. With none named it says
+/// what is missing rather than guessing one, the same answer sky gives for a
+/// place it was not told.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct GitConfig {
-    /// Path to the repository to watch. `~` is expanded.
+    /// One repository to watch, and the only setting there was before `repos`.
+    /// With both, it comes first. `~` is expanded.
     pub path: Option<PathBuf>,
+    /// The repositories to watch, in the order their rows are drawn. `~` is
+    /// expanded.
+    pub repos: Vec<PathBuf>,
     /// Seconds between readings. Thirty is the floor as well as the default.
     pub refresh_secs: u64,
+    /// The panel's keys, where the reader has moved them. See
+    /// [`crate::keymap::PanelKeymap`].
+    pub keys: crate::keymap::KeysConfig,
 }
 
 impl Default for GitConfig {
     fn default() -> Self {
         Self {
             path: None,
+            repos: Vec::new(),
             refresh_secs: 30,
+            keys: crate::keymap::KeysConfig::default(),
         }
     }
 }

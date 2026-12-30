@@ -308,7 +308,7 @@ map, that one is the procedure.
     nothing. Both are whole-panel measurements, frame and padding included.
 16. **The config is edited, never reserialised.** This is the real form of the
     "never rewrites the config" rule, which was always about comments: a round
-    trip through `toml` discards all 690 of them, including the ones mirador
+    trip through `toml` discards all 696 of them, including the ones mirador
     wrote to explain its own options. `migrate.rs` established the alternative
     and `layout_edit.rs` follows it — find the line, change that line, leave
     everything else alone. Adding a panel is a one-line diff.
@@ -566,6 +566,14 @@ shows both.
 - `ioreg` is a process, about 15 ms a reading, because `IOKit` needs `unsafe`.
 - AMD, NVIDIA and Intel Macs are written from documentation and have not been
   run.
+
+**Git.** The owner asked for the repository's name and for several at once
+(2026-12-30), with something livelier than words, hence the sparkline. Rows keep
+the config's order. There is no counter in the frame and no alert: a repository
+being worked on is nearly always unfinished, and a light that is always lit is
+furniture. mirador does not fetch, so the remote's row carries the age of the
+last fetch and the list says `clean`, never `up to date`. Always pass
+`--no-optional-locks`: a plain `git status` rewrites the index.
 
 **Horizon and git share one look**, `signal.rs`, at the owner's request
 (2026-12-28). Green is drawn for a healthy row, which reverses horizon's first

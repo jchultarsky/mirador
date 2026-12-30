@@ -7,8 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The git panel watches several repositories.** Name them in `[git] repos` and
+  each has a row: its name, its branch, what is unfinished, a sparkline of the
+  last 14 days' commits, and when it was last touched. A list
+  too long for the panel puts the unfinished first and scrolls. `[git] path`
+  still works.
+
+### Changed
+
+- **The git panel says which repository it is showing**, by its folder's name,
+  and counts the changed files rather than saying there are some. One repository
+  on its own also has a chart of its commits over 30 days, where there is room.
+- **The git panel says when you last fetched.** It showed `up to date` beside
+  `just now`, which was when mirador had looked at the local copy; mirador never
+  asks the remote. Commits on a branch with no upstream now count as to push.
+
 ### Fixed
 
+- **The git panel no longer writes to the repository's index.** `git status`
+  refreshes it as it reads, under a lock that could have failed a commit made at
+  the same moment.
 - **`mirador --update` no longer takes every `bin` directory for a Cargo
   installation.** On macOS a link in `/usr/local/bin` to a build from source
   ended in `Cargo could not inspect the installation at /usr/local`. mirador
