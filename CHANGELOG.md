@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-30
+
 ### Added
 
 - **The git panel watches several repositories.** Name them in `[git] repos` and
@@ -3089,7 +3091,8 @@ in an earlier version — they are kept because the reasoning is worth having.
 - Task rows no longer shift horizontally when a task has no due date.
 - Key hints are no longer duplicated between the panel body and its frame.
 
-[Unreleased]: https://github.com/jchultarsky/mirador/compare/v1.28.0...HEAD
+[Unreleased]: https://github.com/jchultarsky/mirador/compare/v1.29.0...HEAD
+[1.29.0]: https://github.com/jchultarsky/mirador/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/jchultarsky/mirador/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/jchultarsky/mirador/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/jchultarsky/mirador/compare/v1.25.1...v1.26.0
